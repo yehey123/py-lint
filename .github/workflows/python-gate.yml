@@ -1,0 +1,101 @@
+name: Reusable Python Quality Gate
+
+on:
+  workflow_call:
+    inputs:
+      paths:
+        description: Space-separated paths to lint
+        type: string
+        default: "."
+      plugins:
+        description: Space-separated pip install specs for py-lint plugins (e.g. py-lint-acid, py-lint-pydantic)
+        type: string
+        default: ""
+      mode:
+        description: "diff (PR changed lines only) or all (full repo)"
+        type: string
+        default: "diff"
+      python-version:
+        description: Python version
+        type: string
+        default: "3.12"
+      run-ruff:
+        description: Run ruff check + format via py-lint
+        type: boolean
+        default: true
+      run-mypy:
+        description: Also run mypy --strict
+        type: boolean
+        default: false
+      mypy-paths:
+        description: Paths passed to mypy when run-mypy is true
+        type: string
+        default: "src"
+      strict:
+        description: Treat py-lint warnings as errors
+        type: boolean
+        default: false
+      upload-sarif:
+        description: Upload SARIF report to GitHub Code Scanning
+        type: boolean
+        default: false
+
+jobs:
+  python-gate:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      security-events: write
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ inputs.python-version }}
+
+      - name: Install py-lint toolchain & plugins
+        run: |
+          python -m pip install --upgrade pip
+          pip install "git+https://github.com/yehey123/py-lint.git@main"
+          if [ -n "${{ inputs.plugins }}" ]; then pip install ${{ inputs.plugins }}; fi
+          if [ "${{ inputs.run-ruff }}" = "true" ]; then pip install ruff; fi
+          if [ "${{ inputs.run-mypy }}" = "true" ]; then pip install mypy; fi
+
+      - name: Run py-lint
+        run: |
+          ARGS="check ${{ inputs.paths }} --format github"
+          if [ "${{ inputs.mode }}" = "diff" ] && [ "${{ github.event_name }}" = "pull_request" ]; then
+            git fetch origin "${{ github.base_ref }}" --depth=1 || true
+            ARGS="$ARGS --diff origin/${{ github.base_ref }}"
+          fi
+          if [ "${{ inputs.run-ruff }}" != "true" ]; then
+            ARGS="$ARGS --no-ruff"
+          fi
+          if [ "${{ inputs.strict }}" = "true" ]; then
+            ARGS="$ARGS --strict"
+          fi
+          py-lint $ARGS
+
+      - name: Generate SARIF report
+        if: ${{ inputs.upload-sarif && always() }}
+        run: |
+          ARGS="check ${{ inputs.paths }} --format sarif --output py-lint.sarif"
+          if [ "${{ inputs.run-ruff }}" != "true" ]; then
+            ARGS="$ARGS --no-ruff"
+          fi
+          py-lint $ARGS || true
+
+      - name: Upload SARIF to Code Scanning
+        if: ${{ inputs.upload-sarif && always() }}
+        uses: github/codeql-action/upload-sarif@v3
+        with:
+          sarif_file: py-lint.sarif
+
+      - name: Run mypy --strict
+        if: ${{ inputs.run-mypy }}
+        run: mypy --strict --ignore-missing-imports ${{ inputs.mypy-paths }}

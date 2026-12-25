@@ -1,0 +1,11 @@
+- id: py-lint
+  name: py-lint (readability, SOLID, ACID + ruff)
+  entry: py-lint check
+  language: python
+  types: [python]
+
+- id: py-lint-ast
+  name: py-lint AST rules only (no ruff)
+  entry: py-lint check --no-ruff
+  language: python
+  types: [python]
