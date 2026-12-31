@@ -7,7 +7,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "PYTHONPATH=/Users/yehey/projects/py-lint/src python3 -m py_lint hook --target agy",
+            "command": "PYTHONPATH=$HOME/projects/py-lint/src python3 -m py_lint hook --target agy",
             "timeout": 20
           }
         ]

@@ -27,9 +27,6 @@ def _rules(findings: list[Finding]) -> list[str]:
     return [f.rule for f in findings]
 
 
-# --- HYG001 ---
-
-
 def test_hyg001_flags_merge_and_ai_markers(tmp_path: Path) -> None:
     ai_marker = ">" * 4 + "+" * 3 + " REPLACE"
     code = f"def foo() -> int:\n    # {ai_marker}\n    return 1\n"
@@ -47,9 +44,6 @@ def test_hyg001_allows_backticked_doc_line(tmp_path: Path) -> None:
     assert "HYG001" not in _rules(findings)
 
 
-# --- TYPE001 ---
-
-
 def test_type001_flags_bare_type_ignore(tmp_path: Path) -> None:
     code = "x = 1  # type: ignore\n"
     findings = _run_on_code(tmp_path, "app.py", code)
@@ -60,9 +54,6 @@ def test_type001_allows_scoped_type_ignore_with_reason(tmp_path: Path) -> None:
     code = "x = 1  # type: ignore[attr-defined]  # stub incomplete\n"
     findings = _run_on_code(tmp_path, "app.py", code)
     assert "TYPE001" not in _rules(findings)
-
-
-# --- TEST001 ---
 
 
 def test_test001_flags_call_args_indexing_in_tests(tmp_path: Path) -> None:
@@ -77,9 +68,6 @@ def test_test001_allows_assert_called_once_with(tmp_path: Path) -> None:
     )
     findings = _run_on_code(tmp_path, "tests/test_foo.py", code)
     assert "TEST001" not in _rules(findings)
-
-
-# --- READ001 ---
 
 
 def test_read001_flags_deep_nesting_and_high_complexity(tmp_path: Path) -> None:
@@ -121,9 +109,6 @@ def test_read001_allows_flat_elif_dispatch(tmp_path: Path) -> None:
     assert "READ001" not in _rules(findings)
 
 
-# --- READ002 ---
-
-
 def test_read002_flags_silent_except_pass(tmp_path: Path) -> None:
     code = "def risky() -> None:\n    try:\n        int('x')\n    except Exception:\n        pass\n"
     findings = _run_on_code(tmp_path, "app.py", code)
@@ -149,9 +134,6 @@ def test_read002_allows_logger_exception_and_raise(tmp_path: Path) -> None:
     assert "READ002" not in _rules(findings)
 
 
-# --- SUPP001 ---
-
-
 def test_supp001_valid_suppression_suppresses_finding(tmp_path: Path) -> None:
     code = (
         "def risky() -> None:\n"
@@ -169,9 +151,6 @@ def test_supp001_bare_ignore_triggers_supp001(tmp_path: Path) -> None:
     code = "x = 1  # py-lint: ignore\n"
     findings = _run_on_code(tmp_path, "app.py", code)
     assert "SUPP001" in _rules(findings)
-
-
-# --- ASYNC001 ---
 
 
 def test_async001_flags_bare_create_task(tmp_path: Path) -> None:
@@ -197,9 +176,6 @@ def test_async001_allows_assigned_create_task(tmp_path: Path) -> None:
     )
     findings = _run_on_code(tmp_path, "app.py", code)
     assert "ASYNC001" not in _rules(findings)
-
-
-# --- ASYNC002 ---
 
 
 def test_async002_flags_blocking_calls_in_async_def(tmp_path: Path) -> None:
@@ -231,9 +207,6 @@ def test_async002_allows_nested_sync_helper_with_run_in_executor(tmp_path: Path)
     assert "ASYNC002" not in _rules(findings)
 
 
-# --- ASYNC003 ---
-
-
 def test_async003_flags_get_event_loop_in_async_def(tmp_path: Path) -> None:
     code = "import asyncio\n\nasync def bad() -> None:\n    _ = asyncio.get_event_loop()\n"
     findings = _run_on_code(tmp_path, "app.py", code)
@@ -244,9 +217,6 @@ def test_async003_allows_get_running_loop(tmp_path: Path) -> None:
     code = "import asyncio\n\nasync def good() -> None:\n    _ = asyncio.get_running_loop()\n"
     findings = _run_on_code(tmp_path, "app.py", code)
     assert "ASYNC003" not in _rules(findings)
-
-
-# --- TIME001 ---
 
 
 def test_time001_flags_naive_datetime_now_and_date_today(tmp_path: Path) -> None:

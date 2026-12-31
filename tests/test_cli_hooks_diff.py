@@ -48,9 +48,6 @@ def _sample_finding(
     )
 
 
-# --- Diff & Baseline ---
-
-
 def test_parse_unified_diff_and_filter_findings(tmp_path: Path) -> None:
     diff_text = (
         "diff --git a/app.py b/app.py\n"
@@ -81,9 +78,6 @@ def test_write_and_filter_baseline(tmp_path: Path) -> None:
     loaded = load_baseline(baseline_path)
     remaining = filter_findings_by_baseline([f1, f2], loaded, tmp_path)
     assert remaining == [f2]
-
-
-# --- Reporters ---
 
 
 def test_format_text_and_github(tmp_path: Path) -> None:
@@ -149,9 +143,6 @@ def test_format_agy_hook(tmp_path: Path) -> None:
     assert "HYG001" in payload["overwriteResult"]
 
 
-# --- CLI Hook & Check ---
-
-
 def test_cli_hook_claude_and_agy(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
@@ -160,14 +151,12 @@ def test_cli_hook_claude_and_agy(
     bad_file = tmp_path / "bad.py"
     bad_file.write_text("x = 1  # type: ignore\n", encoding="utf-8")
 
-    # Claude payload
     claude_payload = json.dumps({"tool_input": {"file_path": str(bad_file)}})
     monkeypatch.setattr("sys.stdin", io.StringIO(claude_payload))
     rc_claude = cli.main(["hook", "--target", "auto", "--no-ruff"])
     assert rc_claude == 2
     assert "TYPE001" in capsys.readouterr().err
 
-    # Agy payload with findings
     agy_payload = json.dumps({"toolCall": {"args": {"Path": str(bad_file)}}})
     monkeypatch.setattr("sys.stdin", io.StringIO(agy_payload))
     rc_agy = cli.main(["hook", "--target", "auto", "--no-ruff"])
@@ -175,7 +164,6 @@ def test_cli_hook_claude_and_agy(
     agy_out = json.loads(capsys.readouterr().out)
     assert "TYPE001" in agy_out["overwriteResult"]
 
-    # Agy payload with non-empty error -> {} and exit 0
     agy_err_payload = json.dumps(
         {"toolCall": {"args": {"Path": str(bad_file)}}, "error": "tool failed"}
     )
@@ -201,9 +189,6 @@ def test_cli_check_exit_codes(tmp_path: Path, capsys: pytest.CaptureFixture[str]
     )
     assert rc_bad == 1
     assert "::error file=bad.py" in capsys.readouterr().out
-
-
-# --- Config Loading ---
 
 
 def test_load_config_from_pyproject(tmp_path: Path) -> None:

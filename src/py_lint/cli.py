@@ -95,6 +95,16 @@ def _format_output(fmt: str, findings: list[Finding], root: Path) -> str:
     return format_text(findings, root)
 
 
+def _filter_diff_files(
+    files: list[Path], root: Path, diff_ref: str
+) -> tuple[list[Path], dict[Path, set[int]]]:
+    changed = changed_lines_from_git(root, diff_ref)
+    if not changed:
+        return [], changed
+    changed_set = {p.resolve() for p in changed}
+    return [f for f in files if f in changed_set], changed
+
+
 def _run_check(args: argparse.Namespace) -> int:
     root = args.root.resolve()
     try:
@@ -107,42 +117,32 @@ def _run_check(args: argparse.Namespace) -> int:
     targets = [p if p.is_absolute() else (root / p) for p in raw_paths]
     files = collect_python_files(targets, config)
 
+    changed: dict[Path, set[int]] = {}
     if args.diff_ref:
         try:
-            changed = changed_lines_from_git(root, args.diff_ref)
+            files, changed = _filter_diff_files(files, root, args.diff_ref)
         except (OSError, RuntimeError) as exc:
             print(f"py-lint git diff error: {exc}", file=sys.stderr)
             return 2
-        if changed:
-            changed_set = {p.resolve() for p in changed}
-            files = [f for f in files if f in changed_set]
-        else:
-            files = []
-    else:
-        changed = {}
 
     if not files:
-        output = _format_output(args.fmt, [], root)
-        _emit_output(output, args.output)
+        _emit_output(_format_output(args.fmt, [], root), args.output)
         return 0
 
-    run_ruff_check = not args.no_ruff
     if args.no_format:
         config = replace(config, run_ruff_format=False)
     if args.plugins:
         config = replace(config, plugins=(*config.plugins, *args.plugins))
 
-    findings, err = analyze_files(files, config, root=root, run_ruff_check=run_ruff_check)
+    findings, err = analyze_files(files, config, root=root, run_ruff_check=not args.no_ruff)
     if err is not None:
         print(f"py-lint tool error: {err}", file=sys.stderr)
         return 2
 
     if args.diff_ref:
         findings = filter_findings_by_diff(findings, changed)
-
     if args.write_baseline is not None:
         write_baseline(args.write_baseline, findings, root)
-
     if args.baseline is not None:
         try:
             baseline = load_baseline(args.baseline)
@@ -151,9 +151,7 @@ def _run_check(args: argparse.Namespace) -> int:
             return 2
         findings = filter_findings_by_baseline(findings, baseline, root)
 
-    output = _format_output(args.fmt, findings, root)
-    _emit_output(output, args.output)
-
+    _emit_output(_format_output(args.fmt, findings, root), args.output)
     has_error = any(f.severity == Severity.ERROR for f in findings)
     has_warning = any(f.severity == Severity.WARNING for f in findings)
     if has_error or (args.strict and has_warning):
