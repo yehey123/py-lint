@@ -9,7 +9,7 @@ from dataclasses import replace
 from pathlib import Path
 from typing import Any
 
-from py_lint.config import load_config
+from py_lint.config import ConfigError, load_config
 from py_lint.diff import (
     changed_lines_from_git,
     filter_findings_by_baseline,
@@ -243,7 +243,14 @@ def _run_hook(args: argparse.Namespace) -> int:
         return 0
 
     resolved = file_path.resolve()
-    config = load_config(resolved.parent)
+    try:
+        config = load_config(resolved.parent)
+    except (OSError, ValueError) as exc:
+        if target == "agy":
+            print(json.dumps({"overwriteResult": f"py-lint config error: {exc}"}))
+            return 0
+        print(f"py-lint config error: {exc}", file=sys.stderr)
+        return 2
     if args.plugins:
         config = replace(config, plugins=(*config.plugins, *args.plugins))
     findings, err = analyze_files(
@@ -261,7 +268,11 @@ def main(argv: list[str] | None = None) -> int:
     parser = _build_parser()
     args = parser.parse_args(argv)
     if args.command == "check":
-        return _run_check(args)
+        try:
+            return _run_check(args)
+        except ConfigError as exc:
+            print(f"py-lint config error: {exc}", file=sys.stderr)
+            return 2
     if args.command == "hook":
         return _run_hook(args)
     return 2

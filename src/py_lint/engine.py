@@ -9,6 +9,7 @@ from py_lint.config import Config
 from py_lint.models import Finding, Severity, is_suppressed, parse_suppressions
 from py_lint.plugins import RulePlugin, discover_plugins
 from py_lint.rules import check_all_file_rules, check_all_project_rules
+from py_lint.rules.project_structure import check_file_structure, check_layout_folders
 from py_lint.rules.readability import check_tool_artifacts
 from py_lint.runners.ruff_runner import run_ruff
 
@@ -141,8 +142,11 @@ def analyze_files(
             file_path, effective_config, active_plugins
         )
         all_findings.extend(file_findings)
+        all_findings.extend(check_file_structure(file_path, effective_config))
         if parsed_entry is not None:
             parsed.append(parsed_entry)
+
+    all_findings.extend(check_layout_folders(files, effective_config))
 
     if include_project_rules and (len(parsed) > 1 or effective_config.enforce_tenant_models):
         all_findings.extend(_run_project_rules(parsed, active_plugins, effective_config))

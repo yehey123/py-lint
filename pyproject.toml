@@ -50,5 +50,8 @@ select = [
 strict = true
 warn_unused_configs = true
 
+[tool.py-lint]
+layout = "src"
+
 [tool.pytest.ini_options]
 testpaths = ["tests"]

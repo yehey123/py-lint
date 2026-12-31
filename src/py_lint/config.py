@@ -24,6 +24,8 @@ DEFAULT_ERROR_RULES: frozenset[str] = frozenset(
         "SOLID001",
         "SOLID004",
         "READ002",
+        "SIZE001",
+        "LAY001",
     }
 )
 
@@ -97,6 +99,12 @@ class Config:
     layers: tuple[LayerRule, ...] = ()
     has_custom_layers: bool = False
     hook_max_lines: int = 30
+    max_file_lines: int = 400
+    max_test_file_lines: int = 500
+    size_exceptions: tuple[str, ...] = ()
+    layout: str | None = None
+    layout_exceptions: tuple[str, ...] = ()
+    project_root: Path | None = None
 
     def severity_for(self, rule: str) -> Severity | None:
         """Return the configured Severity for a rule, or None if disabled."""
@@ -248,6 +256,8 @@ def _parse_scalar_overrides(raw: dict[str, Any]) -> dict[str, Any]:
             "model_globs",
             "migration_globs",
             "test_globs",
+            "size_exceptions",
+            "layout_exceptions",
         ),
         _as_str_tuple,
     )
@@ -263,6 +273,8 @@ def _parse_scalar_overrides(raw: dict[str, Any]) -> dict[str, Any]:
             "max_locals",
             "max_route_db_ops",
             "hook_max_lines",
+            "max_file_lines",
+            "max_test_file_lines",
         ),
         _as_int,
     )
@@ -280,6 +292,11 @@ def _parse_scalar_overrides(raw: dict[str, Any]) -> dict[str, Any]:
     if "layers" in raw:
         updates["layers"] = _parse_layers(raw["layers"])
         updates["has_custom_layers"] = True
+    if "layout" in raw:
+        layout = _as_str(raw["layout"], "layout")
+        if layout != "src":
+            raise ValueError(f'[tool.py-lint].layout must be "src", got "{layout}"')
+        updates["layout"] = layout
     return updates
 
 
@@ -288,16 +305,36 @@ def load_config(start: Path) -> Config:
     pyproject = _find_pyproject(start)
     if pyproject is None:
         return Config()
+    base = replace(Config(), project_root=pyproject.parent)
 
     with pyproject.open("rb") as fh:
         data = tomllib.load(fh)
 
     tool_section = data.get("tool")
     if not isinstance(tool_section, dict):
-        return Config()
+        return base
     raw = tool_section.get("py-lint")
     if not isinstance(raw, dict):
-        return Config()
+        return base
 
     updates = {**_parse_severity_overrides(raw), **_parse_scalar_overrides(raw)}
-    return replace(Config(), **updates)
+    return replace(base, **updates)
+
+
+class ConfigError(ValueError):
+    """Invalid [tool.py-lint] config of a project other than the root project."""
+
+    def __init__(self, pyproject: Path, reason: str) -> None:
+        super().__init__(f"{pyproject}: {reason}")
+
+
+def config_for_file(path: Path, config: Config) -> Config:
+    """Return the config of the project that owns path (loaded when it is not config's project)."""
+    pyproject = _find_pyproject(path)
+    owner = pyproject.parent if pyproject is not None else None
+    if owner == config.project_root:
+        return config
+    try:
+        return load_config(path)
+    except (OSError, ValueError) as exc:
+        raise ConfigError(pyproject or path, str(exc)) from exc
