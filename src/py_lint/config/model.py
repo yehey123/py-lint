@@ -109,6 +109,7 @@ class Config:
     layout: str | None = None
     layout_exceptions: tuple[str, ...] = ()
     strict_types: bool = False
+    size_limits: bool = False
     project_root: Path | None = None
 
     def severity_for(self, rule: str) -> Severity | None:

@@ -56,6 +56,7 @@ warn_unused_configs = true
 [tool.py-lint]
 layout = "src"
 strict_types = true
+size_limits = true
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

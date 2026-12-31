@@ -53,12 +53,13 @@ jobs:
 Bare `# py-lint: ignore` without `[RULES]` and `-- reason` is rejected (`SUPP001`).
 
 ## Core Rules
-- **Errors:** `HYG001`, `SUPP001`, `TYPE001`, `TEST001`, `READ002`, `ASYNC001–003`, `TIME001`, `SOLID001` (configurable layers), `SOLID004`, `SIZE001` (file length), `SIZE002` (module-level functions per file), `LAY001` (src layout, off unless `layout = "src"`), `TYPE002` and `TYPE003` (strict types, off unless `strict_types = true`), plus `ruff` check + format.
+- **Errors:** `HYG001`, `SUPP001`, `TYPE001`, `TEST001`, `READ002`, `ASYNC001–003`, `TIME001`, `SOLID001` (configurable layers), `SOLID004`, `SIZE001` (file length) and `SIZE002` (module-level functions per file), both off unless `size_limits = true`, `LAY001` (src layout, off unless `layout = "src"`), `TYPE002` and `TYPE003` (strict types, off unless `strict_types = true`), plus `ruff` check + format.
 - **Warnings:** `READ001` (cognitive complexity + budgets), `SOLID005`, `SOLID006`.
 
 ## File Size and Layout
 ```toml
 [tool.py-lint]
+size_limits = false           # turns on SIZE001 and SIZE002
 max_file_lines = 400          # SIZE001 limit for source files
 max_test_file_lines = 500     # SIZE001 limit for test files
 max_file_functions = 10       # SIZE002 limit for module-level functions (methods excluded)
