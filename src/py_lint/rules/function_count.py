@@ -58,6 +58,8 @@ def function_count_status(
     path: Path, tree: ast.Module | None, config: Config
 ) -> tuple[int, int] | None:
     """Return (count, limit) when SIZE002 applies to path, else None."""
+    if not config.size_limits:
+        return None
     if tree is None or config.severity_for(FUNCTION_RULE) is None:
         return None
     if matches_any_glob(path, config.test_globs) or matches_any_glob(path, config.migration_globs):

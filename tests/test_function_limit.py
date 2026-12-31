@@ -13,7 +13,9 @@ from py_lint import cli
 
 def _project(root: Path, config: str = "") -> Path:
     root.mkdir(parents=True, exist_ok=True)
-    (root / "pyproject.toml").write_text("[tool.py-lint]\n" + config, encoding="utf-8")
+    (root / "pyproject.toml").write_text(
+        "[tool.py-lint]\nsize_limits = true\n" + config, encoding="utf-8"
+    )
     return root
 
 

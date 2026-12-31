@@ -13,7 +13,9 @@ from py_lint import cli
 
 def _project(root: Path, config: str = "") -> Path:
     root.mkdir(parents=True, exist_ok=True)
-    (root / "pyproject.toml").write_text("[tool.py-lint]\n" + config, encoding="utf-8")
+    (root / "pyproject.toml").write_text(
+        "[tool.py-lint]\nsize_limits = true\n" + config, encoding="utf-8"
+    )
     return root
 
 
@@ -140,6 +142,70 @@ def test_unnecessary_size_exception_is_a_warning(
     assert code == 0
     assert "small.py:1:0 [WARN] SIZE001" in out
     assert "remove it from size_exceptions" in out
+
+
+def _raw_project(root: Path, body: str) -> Path:
+    root.mkdir(parents=True, exist_ok=True)
+    (root / "pyproject.toml").write_text("[tool.py-lint]\n" + body, encoding="utf-8")
+    return root
+
+
+def _long_many_functions() -> str:
+    head: str = "\n\n".join(f"def f{i}() -> int:\n    return {i}" for i in range(11)) + "\n"
+    tail: list[str] = [f"V{i} = {i}" for i in range(401 - len(head.splitlines()))]
+    return head + "\n".join(tail) + "\n"
+
+
+def test_size_rules_are_off_without_size_limits(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    root: Path = _raw_project(tmp_path / "proj", "")
+    big_file: Path = _write(root / "src" / "pkg" / "big.py", _long_many_functions())
+    _write(root / "src" / "pkg" / "__init__.py", "")
+    assert len(big_file.read_text(encoding="utf-8").splitlines()) == 401
+
+    code, out = _check(capsys, "--root", str(root), str(big_file))
+
+    assert code == 0
+    assert "SIZE001" not in out
+    assert "SIZE002" not in out
+
+
+def test_size_rules_are_off_with_size_limits_false(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    root: Path = _raw_project(tmp_path / "proj", "size_limits = false\n")
+    big_file: Path = _write(root / "src" / "pkg" / "big.py", _long_many_functions())
+    _write(root / "src" / "pkg" / "__init__.py", "")
+
+    code, out = _check(capsys, "--root", str(root), str(big_file))
+
+    assert code == 0
+    assert "SIZE001" not in out
+    assert "SIZE002" not in out
+
+
+def test_size_exception_is_not_a_warning_without_size_limits(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    root: Path = _raw_project(tmp_path / "proj", 'size_exceptions = ["src/pkg/small.py"]\n')
+    small_file: Path = _write(root / "src" / "pkg" / "small.py", "x = 1\n")
+    _write(root / "src" / "pkg" / "__init__.py", "")
+
+    code, out = _check(capsys, "--root", str(root), str(small_file))
+
+    assert code == 0
+    assert "SIZE001" not in out
+
+
+def test_size_limits_must_be_a_boolean(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    root: Path = _raw_project(tmp_path / "proj", 'size_limits = "yes"\n')
+    small_file: Path = _write(root / "pkg.py", "x = 1\n")
+
+    code, out = _check(capsys, "--root", str(root), str(small_file))
+
+    assert code == 2
+    assert "size_limits must be a boolean" in out
 
 
 def test_size_rule_does_not_accept_inline_ignore(
@@ -335,9 +401,8 @@ def test_without_pyproject_uses_defaults_and_no_layout(
 
     code, out = _check(capsys, "--root", str(bare), str(big_file), str(loose))
 
-    assert code == 1
-    assert "pkg.py:1:0 [ERROR] SIZE001" in out
-    assert "limit is 400" in out
+    assert code == 0
+    assert "SIZE001" not in out
     assert "LAY001" not in out
 
 

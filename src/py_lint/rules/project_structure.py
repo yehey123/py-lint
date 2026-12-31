@@ -35,6 +35,8 @@ def _relative(path: Path, project_root: Path | None) -> str | None:
 
 def _lines_status(path: Path, config: Config) -> tuple[int, int] | None:
     """Return (lines, limit) when SIZE001 applies to path, else None."""
+    if not config.size_limits:
+        return None
     if config.severity_for(SIZE_RULE) is None or matches_any_glob(path, config.migration_globs):
         return None
     try:

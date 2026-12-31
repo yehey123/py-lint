@@ -23,6 +23,7 @@ class ConfigOverrides(TypedDict, total=False):
     run_ruff: bool
     run_ruff_format: bool
     strict_types: bool
+    size_limits: bool
     max_function_loc: int
     max_cognitive_complexity: int
     max_nesting: int
@@ -152,6 +153,8 @@ def _parse_list_and_flag_overrides(raw: dict[str, object]) -> ConfigOverrides:
         updates["run_ruff_format"] = _as_bool(raw["run_ruff_format"], "run_ruff_format")
     if "strict_types" in raw:
         updates["strict_types"] = _as_bool(raw["strict_types"], "strict_types")
+    if "size_limits" in raw:
+        updates["size_limits"] = _as_bool(raw["size_limits"], "size_limits")
     return updates
 
 
