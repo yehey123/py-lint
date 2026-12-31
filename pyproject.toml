@@ -52,7 +52,6 @@ warn_unused_configs = true
 
 [tool.py-lint]
 layout = "src"
-size_exceptions = ["src/py_lint/cli.py"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
