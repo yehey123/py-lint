@@ -142,7 +142,8 @@ def analyze_files(
             file_path, effective_config, active_plugins
         )
         all_findings.extend(file_findings)
-        all_findings.extend(check_file_structure(file_path, effective_config))
+        tree = parsed_entry[2] if parsed_entry is not None else None
+        all_findings.extend(check_file_structure(file_path, effective_config, tree))
         if parsed_entry is not None:
             parsed.append(parsed_entry)
 

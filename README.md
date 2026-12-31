@@ -40,7 +40,7 @@ jobs:
 Bare `# py-lint: ignore` without `[RULES]` and `-- reason` is rejected (`SUPP001`).
 
 ## Core Rules
-- **Errors:** `HYG001`, `SUPP001`, `TYPE001`, `TEST001`, `READ002`, `ASYNC001–003`, `TIME001`, `SOLID001` (configurable layers), `SOLID004`, `SIZE001` (file length), `LAY001` (src layout, off unless `layout = "src"`), plus `ruff` check + format.
+- **Errors:** `HYG001`, `SUPP001`, `TYPE001`, `TEST001`, `READ002`, `ASYNC001–003`, `TIME001`, `SOLID001` (configurable layers), `SOLID004`, `SIZE001` (file length), `SIZE002` (module-level functions per file), `LAY001` (src layout, off unless `layout = "src"`), plus `ruff` check + format.
 - **Warnings:** `READ001` (cognitive complexity + budgets), `SOLID005`, `SOLID006`.
 
 ## File Size and Layout
@@ -48,9 +48,12 @@ Bare `# py-lint: ignore` without `[RULES]` and `-- reason` is rejected (`SUPP001
 [tool.py-lint]
 max_file_lines = 400          # SIZE001 limit for source files
 max_test_file_lines = 500     # SIZE001 limit for test files
+max_file_functions = 10       # SIZE002 limit for module-level functions (methods excluded)
 size_exceptions = []          # exact project-relative paths, no globs
 layout = "src"                # enables LAY001
 layout_exceptions = []        # exact files, or folders ending in "/"
 ```
+- `size_exceptions` covers both SIZE001 and SIZE002; a listed file gets a warning only when it is within every limit that applies.
+- `SIZE002` counts module-level functions (sync and async, also below a module-level `if` or `try`; an `@overload` group counts once). Methods, nested functions and test or migration files are not counted.
 - `SIZE001` counts lines like `wc -l` (plus a last line without newline). Split the file into modules; inline ignores do not apply. A listed exception that is already within its limit gets a warning to remove it.
 - `LAY001` requires .py files under `src/<package>/` or `tests/` (root `conftest.py` is allowed), and a folder at or below `src/<package>/` with .py files needs an `__init__.py` (reported once per folder).

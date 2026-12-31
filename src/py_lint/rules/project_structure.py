@@ -1,11 +1,17 @@
-"""Project-structure rules: SIZE001 (file length) and LAY001 (src layout)."""
+"""Project-structure rules: SIZE001 (file length), SIZE002 (functions), LAY001 (layout)."""
 
 from __future__ import annotations
 
+import ast
 from pathlib import Path
 
 from py_lint.config import Config, config_for_file, matches_any_glob
 from py_lint.models import Finding, Severity
+from py_lint.rules.function_count import (
+    FUNCTION_RULE,
+    function_count_finding,
+    function_count_status,
+)
 
 SIZE_RULE = "SIZE001"
 LAYOUT_RULE = "LAY001"
@@ -27,36 +33,55 @@ def _relative(path: Path, project_root: Path | None) -> str | None:
         return None
 
 
-def _check_size(path: Path, config: Config) -> list[Finding]:
-    severity = config.severity_for(SIZE_RULE)
-    if severity is None or matches_any_glob(path, config.migration_globs):
-        return []
+def _lines_status(path: Path, config: Config) -> tuple[int, int] | None:
+    """Return (lines, limit) when SIZE001 applies to path, else None."""
+    if config.severity_for(SIZE_RULE) is None or matches_any_glob(path, config.migration_globs):
+        return None
     try:
         data = path.read_bytes()
     except OSError:
-        return []
-    lines = count_lines(data)
+        return None
     is_test = matches_any_glob(path, config.test_globs)
     limit = config.max_test_file_lines if is_test else config.max_file_lines
+    return count_lines(data), limit
+
+
+def _exception_findings(
+    path: Path,
+    lines_status: tuple[int, int] | None,
+    funcs_status: tuple[int, int] | None,
+) -> list[Finding]:
+    if lines_status is None:
+        return []
+    lines, limit = lines_status
+    if lines > limit or (funcs_status is not None and funcs_status[0] > funcs_status[1]):
+        return []
+    return [
+        Finding(
+            rule=SIZE_RULE,
+            severity=Severity.WARNING,
+            path=path,
+            line=1,
+            col=0,
+            message=(
+                f"File has {lines} lines, within its limit of {limit}; "
+                "remove it from size_exceptions"
+            ),
+        )
+    ]
+
+
+def _check_size(path: Path, config: Config, tree: ast.Module | None) -> list[Finding]:
+    lines_status = _lines_status(path, config)
+    funcs_status = function_count_status(path, tree, config)
     rel = _relative(path, config.project_root)
     if rel is not None and rel in config.size_exceptions:
-        if lines <= limit:
-            return [
-                Finding(
-                    rule=SIZE_RULE,
-                    severity=Severity.WARNING,
-                    path=path,
-                    line=1,
-                    col=0,
-                    message=(
-                        f"File has {lines} lines, within its limit of {limit}; "
-                        "remove it from size_exceptions"
-                    ),
-                )
-            ]
-        return []
-    if lines > limit:
-        return [
+        return _exception_findings(path, lines_status, funcs_status)
+    findings: list[Finding] = []
+    severity = config.severity_for(SIZE_RULE)
+    if severity is not None and lines_status is not None and lines_status[0] > lines_status[1]:
+        lines, limit = lines_status
+        findings.append(
             Finding(
                 rule=SIZE_RULE,
                 severity=severity,
@@ -65,8 +90,14 @@ def _check_size(path: Path, config: Config) -> list[Finding]:
                 col=0,
                 message=f"File has {lines} lines, limit is {limit}; split it into modules",
             )
-        ]
-    return []
+        )
+    if funcs_status is not None:
+        func_severity = config.severity_for(FUNCTION_RULE)
+        if func_severity is not None:
+            finding = function_count_finding(path, *funcs_status, func_severity)
+            if finding is not None:
+                findings.append(finding)
+    return findings
 
 
 def _layout_allowed(rel: str, exceptions: tuple[str, ...]) -> bool:
@@ -99,10 +130,10 @@ def _check_layout_file(path: Path, config: Config) -> list[Finding]:
     ]
 
 
-def check_file_structure(path: Path, config: Config) -> list[Finding]:
-    """Run SIZE001 and LAY001 for one file, using the config of the project that owns it."""
+def check_file_structure(path: Path, config: Config, tree: ast.Module | None) -> list[Finding]:
+    """Run SIZE001, SIZE002 and LAY001 for one file, using the owning project config."""
     file_config = config_for_file(path, config)
-    return [*_check_size(path, file_config), *_check_layout_file(path, file_config)]
+    return [*_check_size(path, file_config, tree), *_check_layout_file(path, file_config)]
 
 
 def check_layout_folders(files: list[Path], config: Config) -> list[Finding]:
