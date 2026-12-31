@@ -11,33 +11,33 @@ from pathlib import Path
 from py_lint.config import Config
 from py_lint.models import Finding, Severity
 
-_SEMVER_RE = re.compile(r"(\d+)")
+_SEMVER_RE: re.Pattern[str] = re.compile(r"(\d+)")
 
 
 def _pyenv_sort_key(path: Path) -> tuple[int, ...]:
-    version_name = path.parent.parent.name
+    version_name: str = path.parent.parent.name
     return tuple(int(m) for m in _SEMVER_RE.findall(version_name))
 
 
 def find_ruff(start_path: Path) -> Path | None:
     """Locate the ruff executable on PATH, in .venv/venv, or in ~/.pyenv."""
-    on_path = shutil.which("ruff")
+    on_path: str | None = shutil.which("ruff")
     if on_path is not None:
         return Path(on_path)
 
-    current = start_path.resolve()
+    current: Path = start_path.resolve()
     if current.is_file():
         current = current.parent
 
     for directory in (current, *current.parents):
         for venv_name in (".venv", "venv"):
-            candidate = directory / venv_name / "bin" / "ruff"
+            candidate: Path = directory / venv_name / "bin" / "ruff"
             if candidate.is_file():
                 return candidate
 
-    pyenv_versions = Path.home() / ".pyenv" / "versions"
+    pyenv_versions: Path = Path.home() / ".pyenv" / "versions"
     if pyenv_versions.is_dir():
-        candidates = [p for p in pyenv_versions.glob("*/bin/ruff") if p.is_file()]
+        candidates: list[Path] = [p for p in pyenv_versions.glob("*/bin/ruff") if p.is_file()]
         if candidates:
             candidates.sort(key=_pyenv_sort_key, reverse=True)
             return candidates[0]
@@ -49,7 +49,7 @@ def _parse_ruff_check_json(stdout: str) -> tuple[list[Finding], str | None]:
     if not stdout.strip():
         return ([], None)
     try:
-        raw_items = json.loads(stdout)
+        raw_items: object = json.loads(stdout)
     except json.JSONDecodeError as exc:
         return ([], f"Failed to parse ruff JSON output: {exc}")
     if not isinstance(raw_items, list):
@@ -58,7 +58,7 @@ def _parse_ruff_check_json(stdout: str) -> tuple[list[Finding], str | None]:
     for item in raw_items:
         if not isinstance(item, dict):
             continue
-        loc = item.get("location") or {}
+        loc: dict[str, int] = item.get("location") or {}
         findings.append(
             Finding(
                 rule=str(item.get("code") or "RUFF"),
@@ -78,7 +78,7 @@ def _run_ruff_format_check(
     str_paths: list[str],
     cwd: Path,
 ) -> tuple[list[Finding], str | None]:
-    fmt_proc = subprocess.run(
+    fmt_proc: subprocess.CompletedProcess[str] = subprocess.run(
         [str(ruff_bin), "format", "--check", "--diff", *str_paths],
         cwd=cwd,
         capture_output=True,
@@ -86,7 +86,7 @@ def _run_ruff_format_check(
         timeout=60,
     )
     if fmt_proc.returncode not in (0, 1):
-        err = fmt_proc.stderr.strip() or fmt_proc.stdout.strip()
+        err: str = fmt_proc.stderr.strip() or fmt_proc.stdout.strip()
         return ([], f"ruff format failed (exit {fmt_proc.returncode}): {err}")
     if fmt_proc.returncode != 1:
         return ([], None)
@@ -96,10 +96,10 @@ def _run_ruff_format_check(
     for line in fmt_proc.stdout.splitlines():
         if not line.startswith("--- "):
             continue
-        raw_file = line[4:].split("\t", 1)[0].strip()
+        raw_file: str = line[4:].split("\t", 1)[0].strip()
         if not raw_file or raw_file == "/dev/null":
             continue
-        file_path = Path(raw_file)
+        file_path: Path = Path(raw_file)
         if file_path not in seen_files:
             seen_files.add(file_path)
             findings.append(
@@ -125,12 +125,12 @@ def run_ruff(
     if not paths:
         return ([], None)
 
-    ruff_bin = find_ruff(cwd)
+    ruff_bin: Path | None = find_ruff(cwd)
     if ruff_bin is None:
         return ([], "ruff executable not found on PATH, .venv, or pyenv")
 
-    str_paths = [str(p) for p in paths]
-    check_proc = subprocess.run(
+    str_paths: list[str] = [str(p) for p in paths]
+    check_proc: subprocess.CompletedProcess[str] = subprocess.run(
         [
             str(ruff_bin),
             "check",
@@ -147,7 +147,7 @@ def run_ruff(
         timeout=60,
     )
     if check_proc.returncode not in (0, 1):
-        err = check_proc.stderr.strip() or check_proc.stdout.strip()
+        err: str = check_proc.stderr.strip() or check_proc.stdout.strip()
         return ([], f"ruff check failed (exit {check_proc.returncode}): {err}")
 
     findings, parse_err = _parse_ruff_check_json(check_proc.stdout)

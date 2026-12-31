@@ -13,8 +13,8 @@ from py_lint.rules.function_count import (
     function_count_status,
 )
 
-SIZE_RULE = "SIZE001"
-LAYOUT_RULE = "LAY001"
+SIZE_RULE: str = "SIZE001"
+LAYOUT_RULE: str = "LAY001"
 
 
 def count_lines(data: bytes) -> int:
@@ -38,11 +38,11 @@ def _lines_status(path: Path, config: Config) -> tuple[int, int] | None:
     if config.severity_for(SIZE_RULE) is None or matches_any_glob(path, config.migration_globs):
         return None
     try:
-        data = path.read_bytes()
+        data: bytes = path.read_bytes()
     except OSError:
         return None
-    is_test = matches_any_glob(path, config.test_globs)
-    limit = config.max_test_file_lines if is_test else config.max_file_lines
+    is_test: bool = matches_any_glob(path, config.test_globs)
+    limit: int = config.max_test_file_lines if is_test else config.max_file_lines
     return count_lines(data), limit
 
 
@@ -72,13 +72,13 @@ def _exception_findings(
 
 
 def _check_size(path: Path, config: Config, tree: ast.Module | None) -> list[Finding]:
-    lines_status = _lines_status(path, config)
-    funcs_status = function_count_status(path, tree, config)
-    rel = _relative(path, config.project_root)
+    lines_status: tuple[int, int] | None = _lines_status(path, config)
+    funcs_status: tuple[int, int] | None = function_count_status(path, tree, config)
+    rel: str | None = _relative(path, config.project_root)
     if rel is not None and rel in config.size_exceptions:
         return _exception_findings(path, lines_status, funcs_status)
     findings: list[Finding] = []
-    severity = config.severity_for(SIZE_RULE)
+    severity: Severity | None = config.severity_for(SIZE_RULE)
     if severity is not None and lines_status is not None and lines_status[0] > lines_status[1]:
         lines, limit = lines_status
         findings.append(
@@ -92,16 +92,16 @@ def _check_size(path: Path, config: Config, tree: ast.Module | None) -> list[Fin
             )
         )
     if funcs_status is not None:
-        func_severity = config.severity_for(FUNCTION_RULE)
+        func_severity: Severity | None = config.severity_for(FUNCTION_RULE)
         if func_severity is not None:
-            finding = function_count_finding(path, *funcs_status, func_severity)
+            finding: Finding | None = function_count_finding(path, *funcs_status, func_severity)
             if finding is not None:
                 findings.append(finding)
     return findings
 
 
 def _layout_allowed(rel: str, exceptions: tuple[str, ...]) -> bool:
-    parts = rel.split("/")
+    parts: list[str] = rel.split("/")
     if rel == "conftest.py" or parts[0] == "tests":
         return True
     if parts[0] == "src" and len(parts) >= 3:
@@ -110,10 +110,10 @@ def _layout_allowed(rel: str, exceptions: tuple[str, ...]) -> bool:
 
 
 def _check_layout_file(path: Path, config: Config) -> list[Finding]:
-    severity = config.severity_for(LAYOUT_RULE)
+    severity: Severity | None = config.severity_for(LAYOUT_RULE)
     if config.layout is None or severity is None:
         return []
-    rel = _relative(path, config.project_root)
+    rel: str | None = _relative(path, config.project_root)
     if rel is None or _layout_allowed(rel, config.layout_exceptions):
         return []
     return [
@@ -132,7 +132,7 @@ def _check_layout_file(path: Path, config: Config) -> list[Finding]:
 
 def check_file_structure(path: Path, config: Config, tree: ast.Module | None) -> list[Finding]:
     """Run SIZE001, SIZE002 and LAY001 for one file, using the owning project config."""
-    file_config = config_for_file(path, config)
+    file_config: Config = config_for_file(path, config)
     return [*_check_size(path, file_config, tree), *_check_layout_file(path, file_config)]
 
 
@@ -141,14 +141,14 @@ def check_layout_folders(files: list[Path], config: Config) -> list[Finding]:
     reported: set[Path] = set()
     findings: list[Finding] = []
     for path in sorted(files):
-        file_config = config_for_file(path, config)
-        severity = file_config.severity_for(LAYOUT_RULE)
+        file_config: Config = config_for_file(path, config)
+        severity: Severity | None = file_config.severity_for(LAYOUT_RULE)
         if file_config.layout is None or severity is None:
             continue
-        rel = _relative(path, file_config.project_root)
+        rel: str | None = _relative(path, file_config.project_root)
         if rel is None or len(rel.split("/")) < 3 or not rel.startswith("src/"):
             continue
-        folder = path.parent
+        folder: Path = path.parent
         if folder in reported:
             continue
         reported.add(folder)

@@ -5,7 +5,7 @@ from __future__ import annotations
 import re
 from pathlib import Path
 
-_HUNK_RE = re.compile(r"^@@ -\d+(?:,\d+)? \+(\d+)(?:,(\d+))? @@")
+_HUNK_RE: re.Pattern[str] = re.compile(r"^@@ -\d+(?:,\d+)? \+(\d+)(?:,(\d+))? @@")
 _C_ESCAPES: dict[str, int] = {
     "a": 7,
     "b": 8,
@@ -20,7 +20,7 @@ _C_ESCAPES: dict[str, int] = {
 
 
 def _parse_diff_target(line: str, repo_root: Path) -> Path | None:
-    target = line[4:].strip()
+    target: str = line[4:].strip()
     if target == "/dev/null":
         return None
     if target.startswith("b/"):
@@ -41,9 +41,9 @@ def parse_unified_diff(diff_text: str, repo_root: Path) -> dict[Path, set[int]]:
             continue
 
         if current_path is not None and (hunk_match := _HUNK_RE.match(line)) is not None:
-            start = int(hunk_match.group(1))
-            count_str = hunk_match.group(2)
-            count = 1 if count_str is None else int(count_str)
+            start: int = int(hunk_match.group(1))
+            count_str: str | None = hunk_match.group(2)
+            count: int = 1 if count_str is None else int(count_str)
             if count > 0:
                 changed[current_path].update(range(start, start + count))
 
@@ -51,11 +51,11 @@ def parse_unified_diff(diff_text: str, repo_root: Path) -> dict[Path, set[int]]:
 
 
 def _unquote_git_path(raw: str) -> str:
-    body = raw[1:-1]
-    out = bytearray()
-    index = 0
+    body: str = raw[1:-1]
+    out: bytearray = bytearray()
+    index: int = 0
     while index < len(body):
-        char = body[index]
+        char: str = body[index]
         if char != "\\":
             out.extend(char.encode("utf-8"))
             index += 1
@@ -69,7 +69,7 @@ def _unquote_git_path(raw: str) -> str:
 
 
 def _staged_target(raw: str, top: Path) -> Path | None:
-    target = raw[:-1] if raw.endswith("\t") else raw
+    target: str = raw[:-1] if raw.endswith("\t") else raw
     if target == "/dev/null":
         return None
     if target.startswith('"'):
@@ -83,7 +83,7 @@ def parse_staged_diff(diff_text: str, top: Path) -> dict[Path, set[int]]:
     """Parse `git diff --cached --unified=0` text into added new-side line numbers per file."""
     changed: dict[Path, set[int]] = {}
     current: Path | None = None
-    in_header = False
+    in_header: bool = False
     for line in diff_text.splitlines():
         if line.startswith("diff --git "):
             current = None
@@ -94,12 +94,12 @@ def parse_staged_diff(diff_text: str, top: Path) -> dict[Path, set[int]]:
         if in_header and line.startswith("+++ "):
             current = _staged_target(line[4:], top)
             continue
-        hunk_match = _HUNK_RE.match(line)
+        hunk_match: re.Match[str] | None = _HUNK_RE.match(line)
         if current is None or hunk_match is None:
             continue
-        start = int(hunk_match.group(1))
-        count_str = hunk_match.group(2)
-        count = 1 if count_str is None else int(count_str)
+        start: int = int(hunk_match.group(1))
+        count_str: str | None = hunk_match.group(2)
+        count: int = 1 if count_str is None else int(count_str)
         if count > 0:
             changed.setdefault(current, set()).update(range(start, start + count))
     return changed

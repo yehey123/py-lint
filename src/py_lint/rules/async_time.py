@@ -31,12 +31,12 @@ def _dotted_name(node: ast.AST) -> str | None:
 
 def _is_blocking_call(call: ast.Call) -> str | None:
     """Return dotted name if call is a known blocking sync call, else None."""
-    name = _dotted_name(call.func)
+    name: str | None = _dotted_name(call.func)
     if name is None:
         return None
     if name == "urllib.request.urlopen":
         return name
-    parts = name.split(".")
+    parts: list[str] = name.split(".")
     if len(parts) == 2:
         mod, fn = parts
         if fn in _BLOCKING_CALLS.get(mod, frozenset()):
@@ -49,7 +49,7 @@ def _walk_async_body(node: ast.AST) -> list[ast.AST]:
     collected: list[ast.AST] = []
     stack: list[ast.AST] = list(ast.iter_child_nodes(node))
     while stack:
-        cur = stack.pop()
+        cur: ast.AST = stack.pop()
         if isinstance(cur, ast.FunctionDef):
             continue
         collected.append(cur)
@@ -67,7 +67,7 @@ def _check_async001(
     for node in ast.walk(tree):
         if not isinstance(node, ast.Expr) or not isinstance(node.value, ast.Call):
             continue
-        name = _dotted_name(node.value.func)
+        name: str | None = _dotted_name(node.value.func)
         if name in {"asyncio.create_task", "loop.create_task"}:
             findings.append(
                 Finding(
@@ -142,9 +142,9 @@ def _check_time001(
     for node in ast.walk(tree):
         if not isinstance(node, ast.Call):
             continue
-        name = _dotted_name(node.func)
+        name: str | None = _dotted_name(node.func)
         if name == "datetime.now" and not node.args and not node.keywords:
-            msg = "`datetime.now()` without `tz` returns a naive local datetime"
+            msg: str = "`datetime.now()` without `tz` returns a naive local datetime"
         elif name == "datetime.utcnow":
             msg = "`datetime.utcnow()` is deprecated and returns a naive datetime"
         elif name == "date.today":
@@ -176,8 +176,8 @@ def check_file(
     if (sev := config.severity_for("ASYNC001")) is not None:
         findings.extend(_check_async001(path, tree, sev))
 
-    sev_002 = config.severity_for("ASYNC002")
-    sev_003 = config.severity_for("ASYNC003")
+    sev_002: Severity | None = config.severity_for("ASYNC002")
+    sev_003: Severity | None = config.severity_for("ASYNC003")
     if sev_002 is not None or sev_003 is not None:
         findings.extend(_check_async002_and_003(path, tree, sev_002, sev_003))
 
