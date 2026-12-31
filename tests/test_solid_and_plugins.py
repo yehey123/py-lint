@@ -18,10 +18,10 @@ def _run_on_code(
     *,
     config: Config | None = None,
 ) -> list[Finding]:
-    target = tmp_path / rel_path
+    target: Path = tmp_path / rel_path
     target.parent.mkdir(parents=True, exist_ok=True)
     target.write_text(code, encoding="utf-8")
-    cfg = config or Config(run_ruff=False)
+    cfg: Config = config or Config(run_ruff=False)
     findings, err = analyze_files(
         [target],
         cfg,
@@ -39,50 +39,54 @@ def _rules(findings: list[Finding]) -> list[str]:
 
 
 def test_solid001_flags_configured_forbidden_layer_import(tmp_path: Path) -> None:
-    cfg = Config(
+    cfg: Config = Config(
         run_ruff=False,
         layers=(LayerRule("**/domain/**/*.py", ("web_framework",)),),
         has_custom_layers=True,
     )
-    findings = _run_on_code(tmp_path, "domain/svc.py", "import web_framework\n", config=cfg)
+    findings: list[Finding] = _run_on_code(
+        tmp_path, "domain/svc.py", "import web_framework\n", config=cfg
+    )
     assert "SOLID001" in _rules(findings)
 
 
 def test_solid001_allows_clean_layer_import(tmp_path: Path) -> None:
-    cfg = Config(
+    cfg: Config = Config(
         run_ruff=False,
         layers=(LayerRule("**/domain/**/*.py", ("web_framework",)),),
         has_custom_layers=True,
     )
-    findings = _run_on_code(tmp_path, "domain/svc.py", "from pathlib import Path\n", config=cfg)
+    findings: list[Finding] = _run_on_code(
+        tmp_path, "domain/svc.py", "from pathlib import Path\n", config=cfg
+    )
     assert "SOLID001" not in _rules(findings)
 
 
 def test_solid004_flags_dunder_import(tmp_path: Path) -> None:
-    findings = _run_on_code(tmp_path, "loader.py", 'mod = __import__("json")\n')
+    findings: list[Finding] = _run_on_code(tmp_path, "loader.py", 'mod = __import__("json")\n')
     assert "SOLID004" in _rules(findings)
 
 
 def test_solid004_allows_normal_import(tmp_path: Path) -> None:
-    findings = _run_on_code(tmp_path, "loader.py", "import json\n")
+    findings: list[Finding] = _run_on_code(tmp_path, "loader.py", "import json\n")
     assert "SOLID004" not in _rules(findings)
 
 
 def test_solid005_flags_type_name_comparison(tmp_path: Path) -> None:
-    code = 'def f(x: object) -> bool:\n    return type(x).__name__ == "Foo"\n'
-    findings = _run_on_code(tmp_path, "svc.py", code)
+    code: str = 'def f(x: object) -> bool:\n    return type(x).__name__ == "Foo"\n'
+    findings: list[Finding] = _run_on_code(tmp_path, "svc.py", code)
     assert "SOLID005" in _rules(findings)
 
 
 def test_solid005_allows_isinstance(tmp_path: Path) -> None:
-    code = "def f(x: object) -> bool:\n    return isinstance(x, int)\n"
-    findings = _run_on_code(tmp_path, "svc.py", code)
+    code: str = "def f(x: object) -> bool:\n    return isinstance(x, int)\n"
+    findings: list[Finding] = _run_on_code(tmp_path, "svc.py", code)
     assert "SOLID005" not in _rules(findings)
 
 
 def test_solid006_flags_duplicated_all_caps_constant(tmp_path: Path) -> None:
-    a = tmp_path / "a.py"
-    b = tmp_path / "b.py"
+    a: Path = tmp_path / "a.py"
+    b: Path = tmp_path / "b.py"
     a.write_text("SHARED_EXPIRE_HOURS = 24\n", encoding="utf-8")
     b.write_text("SHARED_EXPIRE_HOURS = 24\n", encoding="utf-8")
     findings, err = analyze_files(
@@ -92,10 +96,34 @@ def test_solid006_flags_duplicated_all_caps_constant(tmp_path: Path) -> None:
     assert _rules(findings).count("SOLID006") == 2
 
 
+def test_solid006_flags_typed_duplicated_constant(tmp_path: Path) -> None:
+    a: Path = tmp_path / "a.py"
+    b: Path = tmp_path / "b.py"
+    a.write_text("SHARED_EXPIRE_HOURS: int = 24\n", encoding="utf-8")
+    b.write_text("SHARED_EXPIRE_HOURS: int = 24\n", encoding="utf-8")
+    findings, err = analyze_files(
+        [a, b], Config(run_ruff=False), root=tmp_path, run_ruff_check=False, plugins=[]
+    )
+    assert err is None
+    assert _rules(findings).count("SOLID006") == 2
+
+
+def test_solid006_flags_mixed_typed_and_untyped_constant(tmp_path: Path) -> None:
+    a: Path = tmp_path / "a.py"
+    b: Path = tmp_path / "b.py"
+    a.write_text("SHARED_EXPIRE_HOURS: int = 24\n", encoding="utf-8")
+    b.write_text("SHARED_EXPIRE_HOURS = 24\n", encoding="utf-8")
+    findings, err = analyze_files(
+        [a, b], Config(run_ruff=False), root=tmp_path, run_ruff_check=False, plugins=[]
+    )
+    assert err is None
+    assert _rules(findings).count("SOLID006") == 2
+
+
 class _FakePlugin:
-    name = "fake"
-    api_version = API_VERSION
-    default_error_rules = frozenset({"FAKE001"})
+    name: str = "fake"
+    api_version: int = API_VERSION
+    default_error_rules: frozenset[str] = frozenset({"FAKE001"})
     default_warning_rules: frozenset[str] = frozenset()
     default_layers: tuple[LayerRule, ...] = (LayerRule("**/core/*.py", ("forbidden_pkg",)),)
 
@@ -107,7 +135,7 @@ class _FakePlugin:
         config: Config,
     ) -> list[Finding]:
         del source, tree
-        sev = config.severity_for("FAKE001")
+        sev: Severity | None = config.severity_for("FAKE001")
         if sev is None:
             return []
         return [Finding(rule="FAKE001", severity=sev, path=path, line=1, col=0, message="fake hit")]
@@ -122,7 +150,7 @@ class _FakePlugin:
 
 
 def test_plugin_protocol_merges_rules_layers_and_respects_user_overrides(tmp_path: Path) -> None:
-    target = tmp_path / "core/app.py"
+    target: Path = tmp_path / "core/app.py"
     target.parent.mkdir(parents=True, exist_ok=True)
     target.write_text("import forbidden_pkg\n", encoding="utf-8")
 
@@ -134,11 +162,11 @@ def test_plugin_protocol_merges_rules_layers_and_respects_user_overrides(tmp_pat
         plugins=[_FakePlugin()],
     )
     assert err is None
-    by_rule = {f.rule: f.severity for f in findings}
+    by_rule: dict[str, Severity] = {f.rule: f.severity for f in findings}
     assert by_rule["FAKE001"] == Severity.ERROR
     assert by_rule["SOLID001"] == Severity.ERROR
 
-    demoted_cfg = Config(run_ruff=False, demoted_rules=frozenset({"FAKE001"}))
+    demoted_cfg: Config = Config(run_ruff=False, demoted_rules=frozenset({"FAKE001"}))
     findings2, _ = analyze_files(
         [target],
         demoted_cfg,
@@ -146,5 +174,5 @@ def test_plugin_protocol_merges_rules_layers_and_respects_user_overrides(tmp_pat
         run_ruff_check=False,
         plugins=[_FakePlugin()],
     )
-    by_rule2 = {f.rule: f.severity for f in findings2}
+    by_rule2: dict[str, Severity] = {f.rule: f.severity for f in findings2}
     assert by_rule2["FAKE001"] == Severity.WARNING
