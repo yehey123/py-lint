@@ -5,7 +5,7 @@ from __future__ import annotations
 import ast
 from pathlib import Path
 
-from py_lint.config import Config, matches_any_glob
+from py_lint.config import Config, LayerRule, matches_any_glob
 from py_lint.models import Finding, Severity
 
 _IGNORED_CONSTANTS = frozenset(
@@ -32,7 +32,7 @@ def _imported_modules(node: ast.Import | ast.ImportFrom) -> list[str]:
     return [node.module] if node.module else []
 
 
-def _matching_forbidden_layer(mod: str, active_layers: list[object]) -> object | None:
+def _matching_forbidden_layer(mod: str, active_layers: list[LayerRule]) -> LayerRule | None:
     for layer in active_layers:
         if any(mod == f or mod.startswith(f"{f}.") for f in layer.forbid_imports):
             return layer
