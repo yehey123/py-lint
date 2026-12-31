@@ -5,6 +5,7 @@ from __future__ import annotations
 import io
 import re
 import tokenize
+from collections.abc import Iterator
 from pathlib import Path
 
 from py_lint.config import Config
@@ -20,17 +21,17 @@ _HYG001_PATTERNS: tuple[re.Pattern[str], ...] = (
 )
 
 
-_TYPE_IGNORE_RE = re.compile(r"#\s*type:\s*ignore(?:\[([^\]]*)\])?(.*)")
+_TYPE_IGNORE_RE: re.Pattern[str] = re.compile(r"#\s*type:\s*ignore(?:\[([^\]]*)\])?(.*)")
 
 
 def _has_type_ignore_reason(tail: str) -> bool:
     """Return True if a type: ignore comment has an explanatory reason."""
-    stripped = tail.strip()
+    stripped: str = tail.strip()
     if not stripped:
         return False
     if "#" in stripped or "--" in stripped:
         return True
-    words = [w for w in stripped.split() if w.strip("-#,:;")]
+    words: list[str] = [w for w in stripped.split() if w.strip("-#,:;")]
     return len(words) >= 2
 
 
@@ -66,11 +67,13 @@ def _check_type001(
     """Flag `# type: ignore` comments lacking an explanatory reason."""
     findings: list[Finding] = []
     try:
-        tokens = tokenize.generate_tokens(io.StringIO(source).readline)
+        tokens: Iterator[tokenize.TokenInfo] = tokenize.generate_tokens(
+            io.StringIO(source).readline
+        )
         for tok in tokens:
             if tok.type != tokenize.COMMENT:
                 continue
-            match = _TYPE_IGNORE_RE.search(tok.string)
+            match: re.Match[str] | None = _TYPE_IGNORE_RE.search(tok.string)
             if match and not _has_type_ignore_reason(match.group(2)):
                 findings.append(
                     Finding(
@@ -89,7 +92,7 @@ def _check_type001(
 
 def check_tool_artifacts(path: Path, source: str, config: Config) -> list[Finding]:
     """Scan raw text lines for leftover merge/AI edit markers (HYG001)."""
-    sev = config.severity_for("HYG001")
+    sev: Severity | None = config.severity_for("HYG001")
     if sev is None:
         return []
     return _check_hyg001(path, source, sev)

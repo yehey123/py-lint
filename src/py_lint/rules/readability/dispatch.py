@@ -21,8 +21,8 @@ def check_file(
 ) -> list[Finding]:
     """Run all readability, hygiene, typing, and test-quality rules."""
     findings: list[Finding] = []
-    is_test = matches_any_glob(path, config.test_globs)
-    is_migration = matches_any_glob(path, config.migration_globs)
+    is_test: bool = matches_any_glob(path, config.test_globs)
+    is_migration: bool = matches_any_glob(path, config.migration_globs)
 
     if (sev := config.severity_for("HYG001")) is not None:
         findings.extend(_check_hyg001(path, source, sev))

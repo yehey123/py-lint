@@ -19,7 +19,7 @@ from py_lint.diff import (
 )
 from py_lint.engine import analyze_files, collect_python_files
 from py_lint.models import Finding, Severity
-from py_lint.plugins import PluginSpecError, discover_plugins
+from py_lint.plugins import PluginSpecError, RulePlugin, discover_plugins
 from py_lint.reporters import format_github, format_sarif, format_text
 
 
@@ -34,10 +34,10 @@ def _format_output(fmt: str, findings: list[Finding], root: Path) -> str:
 def _filter_diff_files(
     files: list[Path], root: Path, diff_ref: str
 ) -> tuple[list[Path], dict[Path, set[int]]]:
-    changed = changed_lines_from_git(root, diff_ref)
+    changed: dict[Path, set[int]] = changed_lines_from_git(root, diff_ref)
     if not changed:
         return [], changed
-    changed_set = {p.resolve() for p in changed}
+    changed_set: set[Path] = {p.resolve() for p in changed}
     return [f for f in files if f in changed_set], changed
 
 
@@ -49,7 +49,7 @@ def _apply_baseline(
     if args.baseline is None:
         return findings
     try:
-        baseline = load_baseline(args.baseline)
+        baseline: set[str] = load_baseline(args.baseline)
     except (OSError, ValueError, json.JSONDecodeError) as exc:
         print(f"py-lint baseline error: {exc}", file=sys.stderr)
         return None
@@ -61,7 +61,7 @@ def _warn_plugin(message: str) -> None:
 
 
 def _filter_staged_files(files: list[Path], root: Path) -> tuple[list[Path], dict[Path, set[int]]]:
-    changed = staged_lines_from_git(root)
+    changed: dict[Path, set[int]] = staged_lines_from_git(root)
     return [f for f in files if f in changed], changed
 
 
@@ -82,24 +82,28 @@ def _restrict_to_changes(
 
 
 def _run_check(args: argparse.Namespace) -> int:
-    root = args.root.resolve()
+    root: Path = args.root.resolve()
     try:
-        config = load_config(root)
+        config: Config = load_config(root)
     except (OSError, ValueError) as exc:
         print(f"py-lint config error: {exc}", file=sys.stderr)
         return 2
     config = _effective_config(args, config)
     try:
-        plugins = discover_plugins(config.plugins, on_warning=_warn_plugin)
+        plugins: list[RulePlugin] = discover_plugins(config.plugins, on_warning=_warn_plugin)
     except PluginSpecError as exc:
         print(f"py-lint plugin error: {exc}", file=sys.stderr)
         return 2
 
-    raw_paths = [Path(p) for p in args.paths] if args.paths else [Path(p) for p in config.paths]
-    files = collect_python_files([p if p.is_absolute() else (root / p) for p in raw_paths], config)
+    raw_paths: list[Path] = (
+        [Path(p) for p in args.paths] if args.paths else [Path(p) for p in config.paths]
+    )
+    files: list[Path] = collect_python_files(
+        [p if p.is_absolute() else (root / p) for p in raw_paths], config
+    )
 
     changed: dict[Path, set[int]] = {}
-    changed_mode = args.staged or args.diff_ref is not None
+    changed_mode: bool = args.staged or args.diff_ref is not None
     if changed_mode:
         try:
             files, changed = _restrict_to_changes(args, files, root)
@@ -120,13 +124,13 @@ def _run_check(args: argparse.Namespace) -> int:
 
     if changed_mode:
         findings = filter_findings_by_diff(findings, changed)
-    filtered = _apply_baseline(findings, args, root)
+    filtered: list[Finding] | None = _apply_baseline(findings, args, root)
     if filtered is None:
         return 2
 
     _emit_output(_format_output(args.fmt, filtered, root), args.output)
-    has_error = any(f.severity == Severity.ERROR for f in filtered)
-    has_warning = any(f.severity == Severity.WARNING for f in filtered)
+    has_error: bool = any(f.severity == Severity.ERROR for f in filtered)
+    has_warning: bool = any(f.severity == Severity.WARNING for f in filtered)
     return 1 if has_error or (args.strict and has_warning) else 0
 
 

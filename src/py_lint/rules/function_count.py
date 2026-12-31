@@ -8,7 +8,7 @@ from pathlib import Path
 from py_lint.config import Config, matches_any_glob
 from py_lint.models import Finding, Severity
 
-FUNCTION_RULE = "SIZE002"
+FUNCTION_RULE: str = "SIZE002"
 
 
 def _is_overload(node: ast.FunctionDef | ast.AsyncFunctionDef) -> bool:
@@ -44,7 +44,7 @@ def count_module_functions(tree: ast.Module) -> int:
     """
     defs: list[ast.FunctionDef | ast.AsyncFunctionDef] = []
     _collect_defs(tree.body, defs)
-    overloaded = {node.name for node in defs if _is_overload(node)}
+    overloaded: set[str] = {node.name for node in defs if _is_overload(node)}
     keys: set[object] = set()
     for node in defs:
         if node.name in overloaded:
@@ -71,7 +71,7 @@ def function_count_finding(
     """Return the SIZE002 finding when count is over limit, else None."""
     if count <= limit:
         return None
-    where = "split it into modules"
+    where: str = "split it into modules"
     if path.name not in {"__init__.py", "__main__.py"}:
         where = f"split it by topic into modules in a folder `{path.stem}/`"
     return Finding(

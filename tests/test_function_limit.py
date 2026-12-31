@@ -24,7 +24,7 @@ def _write(path: Path, text: str) -> Path:
 
 
 def _funcs(count: int) -> str:
-    body = "\n\n".join(f"def f{i}() -> int:\n    return {i}" for i in range(count))
+    body: str = "\n\n".join(f"def f{i}() -> int:\n    return {i}" for i in range(count))
     return body + "\n"
 
 
@@ -32,17 +32,17 @@ def _check(
     capsys: pytest.CaptureFixture[str],
     *args: str,
 ) -> tuple[int, str]:
-    code = cli.main(["check", "--no-ruff", "--no-format", *args])
-    captured = capsys.readouterr()
-    return code, captured.out + captured.err
+    code: int = cli.main(["check", "--no-ruff", "--no-format", *args])
+    out, err = capsys.readouterr()
+    return code, out + err
 
 
 def test_ten_functions_are_ok_and_eleven_is_flagged(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    root = _project(tmp_path / "proj")
-    ok_file = _write(root / "src" / "pkg" / "ok.py", _funcs(10))
-    big_file = _write(root / "src" / "pkg" / "rules.py", _funcs(11))
+    root: Path = _project(tmp_path / "proj")
+    ok_file: Path = _write(root / "src" / "pkg" / "ok.py", _funcs(10))
+    big_file: Path = _write(root / "src" / "pkg" / "rules.py", _funcs(11))
     _write(root / "src" / "pkg" / "__init__.py", "")
 
     code, out = _check(capsys, "--root", str(root), str(ok_file), str(big_file))
@@ -58,10 +58,10 @@ def test_ten_functions_are_ok_and_eleven_is_flagged(
 
 
 def test_methods_do_not_count(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
-    methods = "\n".join(f"    def m{i}(self) -> int:\n        return {i}" for i in range(15))
-    text = "class Box:\n" + methods + "\n\n\n" + _funcs(10)
-    root = _project(tmp_path / "proj")
-    module = _write(root / "src" / "pkg" / "mod.py", text)
+    methods: str = "\n".join(f"    def m{i}(self) -> int:\n        return {i}" for i in range(15))
+    text: str = "class Box:\n" + methods + "\n\n\n" + _funcs(10)
+    root: Path = _project(tmp_path / "proj")
+    module: Path = _write(root / "src" / "pkg" / "mod.py", text)
 
     code, out = _check(capsys, "--root", str(root), str(module))
 
@@ -70,8 +70,8 @@ def test_methods_do_not_count(tmp_path: Path, capsys: pytest.CaptureFixture[str]
 
 
 def test_async_functions_count(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
-    root = _project(tmp_path / "proj", "max_file_functions = 2\n")
-    module = _write(
+    root: Path = _project(tmp_path / "proj", "max_file_functions = 2\n")
+    module: Path = _write(
         root / "src" / "pkg" / "mod.py",
         "def a() -> int:\n    return 1\n\n\nasync def b() -> int:\n    return 2\n\n\n"
         "async def c() -> int:\n    return 3\n",
@@ -86,8 +86,8 @@ def test_async_functions_count(tmp_path: Path, capsys: pytest.CaptureFixture[str
 def test_nested_functions_and_lambdas_are_not_counted(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    root = _project(tmp_path / "proj", "max_file_functions = 1\n")
-    module = _write(
+    root: Path = _project(tmp_path / "proj", "max_file_functions = 1\n")
+    module: Path = _write(
         root / "src" / "pkg" / "mod.py",
         "def outer() -> int:\n"
         "    def inner() -> int:\n"
@@ -103,8 +103,8 @@ def test_nested_functions_and_lambdas_are_not_counted(
 
 
 def test_overload_group_counts_once(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
-    root = _project(tmp_path / "proj", "max_file_functions = 1\n")
-    module = _write(
+    root: Path = _project(tmp_path / "proj", "max_file_functions = 1\n")
+    module: Path = _write(
         root / "src" / "pkg" / "mod.py",
         "from typing import overload\n"
         "\n"
@@ -130,8 +130,8 @@ def test_overload_group_counts_once(tmp_path: Path, capsys: pytest.CaptureFixtur
 def test_functions_below_module_level_if_and_try_are_counted(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    root = _project(tmp_path / "proj", "max_file_functions = 3\n")
-    module = _write(
+    root: Path = _project(tmp_path / "proj", "max_file_functions = 3\n")
+    module: Path = _write(
         root / "src" / "pkg" / "mod.py",
         "import sys\n"
         "\n"
@@ -157,8 +157,8 @@ def test_functions_below_module_level_if_and_try_are_counted(
 
 
 def test_test_files_are_exempt(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
-    root = _project(tmp_path / "proj", "max_file_functions = 1\n")
-    test_file = _write(root / "tests" / "test_many.py", _funcs(30))
+    root: Path = _project(tmp_path / "proj", "max_file_functions = 1\n")
+    test_file: Path = _write(root / "tests" / "test_many.py", _funcs(30))
 
     code, out = _check(capsys, "--root", str(root), str(test_file))
 
@@ -167,8 +167,8 @@ def test_test_files_are_exempt(tmp_path: Path, capsys: pytest.CaptureFixture[str
 
 
 def test_migration_files_are_exempt(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
-    root = _project(tmp_path / "proj", "max_file_functions = 1\n")
-    migration = _write(root / "src" / "pkg" / "migrations" / "0001_init.py", _funcs(30))
+    root: Path = _project(tmp_path / "proj", "max_file_functions = 1\n")
+    migration: Path = _write(root / "src" / "pkg" / "migrations" / "0001_init.py", _funcs(30))
 
     code, out = _check(capsys, "--root", str(root), str(migration))
 
@@ -179,8 +179,8 @@ def test_migration_files_are_exempt(tmp_path: Path, capsys: pytest.CaptureFixtur
 def test_package_init_message_says_split_into_modules(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    root = _project(tmp_path / "proj")
-    init_file = _write(root / "src" / "pkg" / "__init__.py", _funcs(11))
+    root: Path = _project(tmp_path / "proj")
+    init_file: Path = _write(root / "src" / "pkg" / "__init__.py", _funcs(11))
 
     code, out = _check(capsys, "--root", str(root), str(init_file))
 
@@ -193,8 +193,8 @@ def test_package_init_message_says_split_into_modules(
 def test_size_exception_within_both_limits_warns(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    root = _project(tmp_path / "proj", 'size_exceptions = ["src/pkg/small.py"]\n')
-    small = _write(root / "src" / "pkg" / "small.py", _funcs(3))
+    root: Path = _project(tmp_path / "proj", 'size_exceptions = ["src/pkg/small.py"]\n')
+    small: Path = _write(root / "src" / "pkg" / "small.py", _funcs(3))
 
     code, out = _check(capsys, "--root", str(root), str(small))
 
@@ -206,8 +206,8 @@ def test_size_exception_within_both_limits_warns(
 def test_size_exception_with_too_long_only_is_silenced(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    root = _project(tmp_path / "proj", 'size_exceptions = ["src/pkg/long.py"]\n')
-    long_file = _write(root / "src" / "pkg" / "long.py", "v = 1\n" * 401)
+    root: Path = _project(tmp_path / "proj", 'size_exceptions = ["src/pkg/long.py"]\n')
+    long_file: Path = _write(root / "src" / "pkg" / "long.py", "v = 1\n" * 401)
 
     code, out = _check(capsys, "--root", str(root), str(long_file))
 
@@ -219,8 +219,8 @@ def test_size_exception_with_too_long_only_is_silenced(
 def test_size_exception_with_too_many_functions_only_is_silenced(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    root = _project(tmp_path / "proj", 'size_exceptions = ["src/pkg/many.py"]\n')
-    many = _write(root / "src" / "pkg" / "many.py", _funcs(11))
+    root: Path = _project(tmp_path / "proj", 'size_exceptions = ["src/pkg/many.py"]\n')
+    many: Path = _write(root / "src" / "pkg" / "many.py", _funcs(11))
 
     code, out = _check(capsys, "--root", str(root), str(many))
 
@@ -232,9 +232,9 @@ def test_size_exception_with_too_many_functions_only_is_silenced(
 def test_changed_function_limit_from_config(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    root = _project(tmp_path / "proj", "max_file_functions = 5\n")
-    ok_file = _write(root / "src" / "pkg" / "ok.py", _funcs(5))
-    big_file = _write(root / "src" / "pkg" / "big.py", _funcs(6))
+    root: Path = _project(tmp_path / "proj", "max_file_functions = 5\n")
+    ok_file: Path = _write(root / "src" / "pkg" / "ok.py", _funcs(5))
+    big_file: Path = _write(root / "src" / "pkg" / "big.py", _funcs(6))
 
     code, out = _check(capsys, "--root", str(root), str(ok_file), str(big_file))
 
@@ -247,8 +247,8 @@ def test_changed_function_limit_from_config(
 def test_syntax_error_gives_no_size002_and_no_crash(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    root = _project(tmp_path / "proj", "max_file_functions = 1\n")
-    broken = _write(
+    root: Path = _project(tmp_path / "proj", "max_file_functions = 1\n")
+    broken: Path = _write(
         root / "src" / "pkg" / "broken.py",
         "def a() -> int:\n    return 1\n\n\ndef b() -> int:\n    return 2\n\n\nx = (\n",
     )
@@ -264,9 +264,9 @@ def test_syntax_error_gives_no_size002_and_no_crash(
 def test_inline_ignore_does_not_silence_size002(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    root = _project(tmp_path / "proj")
-    text = "# py-lint: ignore[SIZE002] -- trying to bypass\n" + _funcs(11)
-    big_file = _write(root / "src" / "pkg" / "big.py", text)
+    root: Path = _project(tmp_path / "proj")
+    text: str = "# py-lint: ignore[SIZE002] -- trying to bypass\n" + _funcs(11)
+    big_file: Path = _write(root / "src" / "pkg" / "big.py", text)
 
     code, out = _check(capsys, "--root", str(root), str(big_file))
 
@@ -279,21 +279,21 @@ def test_hook_reports_size002_for_claude_and_agy(
     monkeypatch: pytest.MonkeyPatch,
     capsys: pytest.CaptureFixture[str],
 ) -> None:
-    root = _project(tmp_path / "proj")
-    big_file = _write(root / "src" / "pkg" / "rules.py", _funcs(11))
+    root: Path = _project(tmp_path / "proj")
+    big_file: Path = _write(root / "src" / "pkg" / "rules.py", _funcs(11))
     _write(root / "src" / "pkg" / "__init__.py", "")
 
     monkeypatch.setattr(
         "sys.stdin", io.StringIO(json.dumps({"tool_input": {"file_path": str(big_file)}}))
     )
-    rc_claude = cli.main(["hook", "--target", "claude", "--no-ruff"])
+    rc_claude: int = cli.main(["hook", "--target", "claude", "--no-ruff"])
     assert rc_claude == 2
     assert "SIZE002" in capsys.readouterr().err
 
     monkeypatch.setattr(
         "sys.stdin", io.StringIO(json.dumps({"toolCall": {"args": {"Path": str(big_file)}}}))
     )
-    rc_agy = cli.main(["hook", "--target", "agy", "--no-ruff"])
+    rc_agy: int = cli.main(["hook", "--target", "agy", "--no-ruff"])
     assert rc_agy == 0
     assert "SIZE002" in json.loads(capsys.readouterr().out)["overwriteResult"]
 
@@ -325,8 +325,8 @@ def _overloaded(extra: str) -> str:
 def test_overloads_with_implementation_count_as_one(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    root = _project(tmp_path / "proj")
-    module = _write(root / "src" / "pkg" / "mod.py", _overloaded(_funcs(9)))
+    root: Path = _project(tmp_path / "proj")
+    module: Path = _write(root / "src" / "pkg" / "mod.py", _overloaded(_funcs(9)))
 
     code, out = _check(capsys, "--root", str(root), str(module))
 
@@ -337,8 +337,8 @@ def test_overloads_with_implementation_count_as_one(
 def test_overloads_with_implementation_count_as_one_when_over_limit(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    root = _project(tmp_path / "proj")
-    module = _write(root / "src" / "pkg" / "mod.py", _overloaded(_funcs(10)))
+    root: Path = _project(tmp_path / "proj")
+    module: Path = _write(root / "src" / "pkg" / "mod.py", _overloaded(_funcs(10)))
 
     code, out = _check(capsys, "--root", str(root), str(module))
 
@@ -350,8 +350,8 @@ def test_overloads_with_implementation_count_as_one_when_over_limit(
 def test_two_plain_functions_with_same_name_count_twice(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    root = _project(tmp_path / "proj", "max_file_functions = 1\n")
-    module = _write(
+    root: Path = _project(tmp_path / "proj", "max_file_functions = 1\n")
+    module: Path = _write(
         root / "src" / "pkg" / "mod.py",
         "def g() -> int:\n    return 1\n\n\ndef g() -> int:\n    return 2\n",
     )

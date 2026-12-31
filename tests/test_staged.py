@@ -14,7 +14,7 @@ from py_lint import diff as diff_mod
 
 
 def _git(repo: Path, *args: str) -> str:
-    proc = subprocess.run(
+    proc: subprocess.CompletedProcess[str] = subprocess.run(
         ["git", *args],
         cwd=repo,
         capture_output=True,
@@ -37,7 +37,7 @@ def _commit_all(repo: Path, message: str = "base") -> None:
 
 
 def test_parse_staged_diff_paths_with_spaces_and_unicode(tmp_path: Path) -> None:
-    diff_text = (
+    diff_text: str = (
         "diff --git a/my file.py b/my file.py\n"
         "--- a/my file.py\n"
         "+++ b/my file.py\t\n"
@@ -51,7 +51,7 @@ def test_parse_staged_diff_paths_with_spaces_and_unicode(tmp_path: Path) -> None
         "-old\n"
         "+new\n"
     )
-    changed = diff_mod.parse_staged_diff(diff_text, tmp_path)
+    changed: dict[Path, set[int]] = diff_mod.parse_staged_diff(diff_text, tmp_path)
     assert changed == {
         (tmp_path / "my file.py").resolve(): {2, 3},
         (tmp_path / "\u00fcn\u00ef.py").resolve(): {3},
@@ -59,7 +59,7 @@ def test_parse_staged_diff_paths_with_spaces_and_unicode(tmp_path: Path) -> None
 
 
 def test_parse_staged_diff_quoted_names(tmp_path: Path) -> None:
-    diff_text = (
+    diff_text: str = (
         'diff --git "a/tab\\there.py" "b/tab\\there.py"\n'
         '--- "a/tab\\there.py"\n'
         '+++ "b/tab\\there.py"\n'
@@ -71,7 +71,7 @@ def test_parse_staged_diff_quoted_names(tmp_path: Path) -> None:
         "@@ -0,0 +4 @@\n"
         "+b = 2\n"
     )
-    changed = diff_mod.parse_staged_diff(diff_text, tmp_path)
+    changed: dict[Path, set[int]] = diff_mod.parse_staged_diff(diff_text, tmp_path)
     assert changed == {
         (tmp_path / "tab\there.py").resolve(): {1},
         (tmp_path / 'q"d.py').resolve(): {4},
@@ -79,7 +79,7 @@ def test_parse_staged_diff_quoted_names(tmp_path: Path) -> None:
 
 
 def test_parse_staged_diff_rename_and_deletion(tmp_path: Path) -> None:
-    diff_text = (
+    diff_text: str = (
         "diff --git a/old.py b/new.py\n"
         "similarity index 90%\n"
         "rename from old.py\n"
@@ -97,20 +97,20 @@ def test_parse_staged_diff_rename_and_deletion(tmp_path: Path) -> None:
         "-x\n"
         "-y\n"
     )
-    changed = diff_mod.parse_staged_diff(diff_text, tmp_path)
+    changed: dict[Path, set[int]] = diff_mod.parse_staged_diff(diff_text, tmp_path)
     assert changed == {(tmp_path / "new.py").resolve(): {2}}
 
 
 def test_parse_staged_diff_content_line_is_not_a_header(tmp_path: Path) -> None:
-    diff_text = (
+    diff_text: str = (
         "diff --git a/app.py b/app.py\n--- a/app.py\n+++ b/app.py\n@@ -1,0 +1,1 @@\n+++ b/fake.py\n"
     )
-    changed = diff_mod.parse_staged_diff(diff_text, tmp_path)
+    changed: dict[Path, set[int]] = diff_mod.parse_staged_diff(diff_text, tmp_path)
     assert changed == {(tmp_path / "app.py").resolve(): {1}}
 
 
 def test_parse_staged_diff_deleted_lines_only_has_no_entries(tmp_path: Path) -> None:
-    diff_text = (
+    diff_text: str = (
         "diff --git a/app.py b/app.py\n--- a/app.py\n+++ b/app.py\n@@ -1,2 +1,0 @@\n-x\n-y\n"
     )
     assert diff_mod.parse_staged_diff(diff_text, tmp_path) == {}
@@ -119,7 +119,7 @@ def test_parse_staged_diff_deleted_lines_only_has_no_entries(tmp_path: Path) -> 
 def test_staged_reports_only_staged_lines(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    repo = tmp_path / "repo"
+    repo: Path = tmp_path / "repo"
     _init_repo(repo)
     (repo / "app.py").write_text("a = 1\n", encoding="utf-8")
     _commit_all(repo)
@@ -132,8 +132,10 @@ def test_staged_reports_only_staged_lines(
         "a = 1\nb = 2  # type: ignore\nc = 3  # type: ignore\n",
         encoding="utf-8",
     )
-    rc = cli.main(["check", "--staged", "--root", str(repo), "--no-ruff", "--format", "github"])
-    out = capsys.readouterr().out
+    rc: int = cli.main(
+        ["check", "--staged", "--root", str(repo), "--no-ruff", "--format", "github"]
+    )
+    out: str = capsys.readouterr().out
     assert rc == 1
     assert "file=app.py,line=2," in out
     assert "line=3," not in out
@@ -142,12 +144,14 @@ def test_staged_reports_only_staged_lines(
 def test_staged_nothing_staged_exits_zero(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    repo = tmp_path / "repo"
+    repo: Path = tmp_path / "repo"
     _init_repo(repo)
     (repo / "app.py").write_text("x = 1\n", encoding="utf-8")
     _commit_all(repo)
     (repo / "app.py").write_text("x = 1  # type: ignore\n", encoding="utf-8")
-    rc = cli.main(["check", "--staged", "--root", str(repo), "--no-ruff", "--format", "github"])
+    rc: int = cli.main(
+        ["check", "--staged", "--root", str(repo), "--no-ruff", "--format", "github"]
+    )
     assert rc == 0
     assert capsys.readouterr().out == ""
 
@@ -155,13 +159,15 @@ def test_staged_nothing_staged_exits_zero(
 def test_staged_deleted_lines_only_exits_zero(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    repo = tmp_path / "repo"
+    repo: Path = tmp_path / "repo"
     _init_repo(repo)
     (repo / "app.py").write_text("x = 1\ny = 2\n", encoding="utf-8")
     _commit_all(repo)
     (repo / "app.py").write_text("y = 2\n", encoding="utf-8")
     _git(repo, "add", "app.py")
-    rc = cli.main(["check", "--staged", "--root", str(repo), "--no-ruff", "--format", "github"])
+    rc: int = cli.main(
+        ["check", "--staged", "--root", str(repo), "--no-ruff", "--format", "github"]
+    )
     assert rc == 0
     assert capsys.readouterr().out == ""
 
@@ -171,8 +177,8 @@ def test_staged_works_from_subfolder(
     monkeypatch: pytest.MonkeyPatch,
     capsys: pytest.CaptureFixture[str],
 ) -> None:
-    repo = tmp_path / "repo"
-    sub = repo / "pkg"
+    repo: Path = tmp_path / "repo"
+    sub: Path = repo / "pkg"
     _init_repo(repo)
     sub.mkdir()
     (sub / "mod.py").write_text("a = 1\n", encoding="utf-8")
@@ -180,31 +186,33 @@ def test_staged_works_from_subfolder(
     (sub / "mod.py").write_text("a = 1\nb = 2  # type: ignore\n", encoding="utf-8")
     _git(repo, "add", "pkg/mod.py")
     monkeypatch.chdir(sub)
-    rc = cli.main(["check", ".", "--staged", "--no-ruff", "--format", "github"])
+    rc: int = cli.main(["check", ".", "--staged", "--no-ruff", "--format", "github"])
     assert rc == 1
     assert "::error file=mod.py,line=2," in capsys.readouterr().out
 
 
 def test_staged_in_repo_without_commits(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
-    repo = tmp_path / "repo"
+    repo: Path = tmp_path / "repo"
     _init_repo(repo)
     (repo / "new.py").write_text("x = 1  # type: ignore\n", encoding="utf-8")
     _git(repo, "add", "new.py")
-    rc = cli.main(["check", "--staged", "--root", str(repo), "--no-ruff", "--format", "github"])
+    rc: int = cli.main(
+        ["check", "--staged", "--root", str(repo), "--no-ruff", "--format", "github"]
+    )
     assert rc == 1
     assert "::error file=new.py,line=1," in capsys.readouterr().out
 
 
 def test_staged_in_linked_worktree(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
-    repo = tmp_path / "repo"
+    repo: Path = tmp_path / "repo"
     _init_repo(repo)
     (repo / "app.py").write_text("a = 1\n", encoding="utf-8")
     _commit_all(repo)
-    wt = tmp_path / "wt"
+    wt: Path = tmp_path / "wt"
     _git(repo, "worktree", "add", "-q", "-b", "wt-branch", str(wt))
     (wt / "app.py").write_text("a = 1\nb = 2  # type: ignore\n", encoding="utf-8")
     _git(wt, "add", "app.py")
-    rc = cli.main(["check", "--staged", "--root", str(wt), "--no-ruff", "--format", "github"])
+    rc: int = cli.main(["check", "--staged", "--root", str(wt), "--no-ruff", "--format", "github"])
     assert rc == 1
     assert "::error file=app.py,line=2," in capsys.readouterr().out
 
@@ -220,7 +228,7 @@ def test_staged_outside_repo_reports_git_error(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
     (tmp_path / "app.py").write_text("x = 1\n", encoding="utf-8")
-    rc = cli.main(["check", "--staged", "--root", str(tmp_path), "--no-ruff"])
+    rc: int = cli.main(["check", "--staged", "--root", str(tmp_path), "--no-ruff"])
     assert rc == 2
     assert capsys.readouterr().err.startswith("py-lint git diff error:")
 
@@ -228,14 +236,16 @@ def test_staged_outside_repo_reports_git_error(
 def test_staged_scan_reads_disk_so_unstaged_edit_above_shifts_lines(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    repo = tmp_path / "repo"
+    repo: Path = tmp_path / "repo"
     _init_repo(repo)
     (repo / "app.py").write_text("a = 1\n", encoding="utf-8")
     _commit_all(repo)
     (repo / "app.py").write_text("a = 1\nb = 2  # type: ignore\n", encoding="utf-8")
     _git(repo, "add", "app.py")
     (repo / "app.py").write_text("# top\na = 1\nb = 2  # type: ignore\n", encoding="utf-8")
-    rc = cli.main(["check", "--staged", "--root", str(repo), "--no-ruff", "--format", "github"])
+    rc: int = cli.main(
+        ["check", "--staged", "--root", str(repo), "--no-ruff", "--format", "github"]
+    )
     assert rc == 0
     assert capsys.readouterr().out == ""
 
@@ -255,8 +265,10 @@ def test_check_bad_plugin_spec_exits_two(
     capsys: pytest.CaptureFixture[str],
 ) -> None:
     (tmp_path / "clean.py").write_text("def ok() -> int:\n    return 1\n", encoding="utf-8")
-    rc = cli.main(["check", str(tmp_path), "--root", str(tmp_path), "--no-ruff", "--plugin", spec])
-    err = capsys.readouterr().err
+    rc: int = cli.main(
+        ["check", str(tmp_path), "--root", str(tmp_path), "--no-ruff", "--plugin", spec]
+    )
+    err: str = capsys.readouterr().err
     assert rc == 2
     assert err.startswith(f"py-lint plugin error: {spec}: ")
     assert expected_reason in err
@@ -267,11 +279,11 @@ def test_hook_claude_bad_plugin_exits_two(
     monkeypatch: pytest.MonkeyPatch,
     capsys: pytest.CaptureFixture[str],
 ) -> None:
-    target = tmp_path / "clean.py"
+    target: Path = tmp_path / "clean.py"
     target.write_text("def ok() -> int:\n    return 1\n", encoding="utf-8")
-    payload = json.dumps({"tool_input": {"file_path": str(target)}})
+    payload: str = json.dumps({"tool_input": {"file_path": str(target)}})
     monkeypatch.setattr("sys.stdin", io.StringIO(payload))
-    rc = cli.main(["hook", "--target", "claude", "--no-ruff", "--plugin", "nope_mod_xyz:Foo"])
+    rc: int = cli.main(["hook", "--target", "claude", "--no-ruff", "--plugin", "nope_mod_xyz:Foo"])
     assert rc == 2
     assert capsys.readouterr().err.startswith("py-lint plugin error: nope_mod_xyz:Foo: ")
 
@@ -281,18 +293,18 @@ def test_hook_agy_bad_plugin_overwrites_result(
     monkeypatch: pytest.MonkeyPatch,
     capsys: pytest.CaptureFixture[str],
 ) -> None:
-    target = tmp_path / "clean.py"
+    target: Path = tmp_path / "clean.py"
     target.write_text("def ok() -> int:\n    return 1\n", encoding="utf-8")
-    payload = json.dumps({"toolCall": {"args": {"Path": str(target)}}})
+    payload: str = json.dumps({"toolCall": {"args": {"Path": str(target)}}})
     monkeypatch.setattr("sys.stdin", io.StringIO(payload))
-    rc = cli.main(["hook", "--target", "agy", "--no-ruff", "--plugin", "nope_mod_xyz:Foo"])
+    rc: int = cli.main(["hook", "--target", "agy", "--no-ruff", "--plugin", "nope_mod_xyz:Foo"])
     assert rc == 0
-    result = json.loads(capsys.readouterr().out)
+    result: dict[str, str] = json.loads(capsys.readouterr().out)
     assert result["overwriteResult"].startswith("py-lint plugin error: nope_mod_xyz:Foo: ")
 
 
 class _BrokenEntryPoint:
-    name = "broken"
+    name: str = "broken"
 
     def load(self) -> object:
         raise ImportError("boom")
@@ -308,7 +320,7 @@ def test_check_entry_point_failure_warns_on_stderr(
         lambda **_: [_BrokenEntryPoint()],
     )
     (tmp_path / "clean.py").write_text("def ok() -> int:\n    return 1\n", encoding="utf-8")
-    rc = cli.main(["check", str(tmp_path), "--root", str(tmp_path), "--no-ruff"])
-    captured = capsys.readouterr()
+    rc: int = cli.main(["check", str(tmp_path), "--root", str(tmp_path), "--no-ruff"])
+    out, err = capsys.readouterr()
     assert rc == 0
-    assert "py-lint plugin warning: Failed to load plugin 'broken': boom" in captured.err
+    assert "py-lint plugin warning: Failed to load plugin 'broken': boom" in err

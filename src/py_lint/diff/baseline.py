@@ -9,10 +9,10 @@ from py_lint.models import Finding
 
 def baseline_key(finding: Finding, root: Path) -> str:
     """Return a stable baseline key `relpath:rule:line` for a finding."""
-    resolved_root = root.resolve()
-    resolved_path = finding.path.resolve()
+    resolved_root: Path = root.resolve()
+    resolved_path: Path = finding.path.resolve()
     try:
-        relpath = resolved_path.relative_to(resolved_root).as_posix()
+        relpath: str = resolved_path.relative_to(resolved_root).as_posix()
     except ValueError:
         relpath = finding.path.as_posix()
     return f"{relpath}:{finding.rule}:{finding.line}"
@@ -24,7 +24,7 @@ def load_baseline(path: Path) -> set[str]:
         return set()
     keys: set[str] = set()
     for line in path.read_text(encoding="utf-8").splitlines():
-        stripped = line.strip()
+        stripped: str = line.strip()
         if stripped and not stripped.startswith("#"):
             keys.add(stripped)
     return keys
@@ -32,8 +32,8 @@ def load_baseline(path: Path) -> set[str]:
 
 def write_baseline(path: Path, findings: list[Finding], root: Path) -> None:
     """Write sorted unique baseline keys for findings to path."""
-    keys = sorted({baseline_key(f, root) for f in findings})
-    content = "\n".join(keys) + ("\n" if keys else "")
+    keys: list[str] = sorted({baseline_key(f, root) for f in findings})
+    content: str = "\n".join(keys) + ("\n" if keys else "")
     path.write_text(content, encoding="utf-8")
 
 

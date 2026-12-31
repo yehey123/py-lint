@@ -7,7 +7,7 @@ from pathlib import Path
 
 from py_lint.models import Severity
 
-DEFAULT_RUFF_RULES = "ANN0,ANN2,PTH,UP031,UP032,PGH003,PT009,PT027,S108,B,SIM,ASYNC,DTZ,PERF"
+DEFAULT_RUFF_RULES: str = "ANN0,ANN2,PTH,UP031,UP032,PGH003,PT009,PT027,S108,B,SIM,ASYNC,DTZ,PERF"
 
 
 DEFAULT_ERROR_RULES: frozenset[str] = frozenset(
@@ -26,6 +26,8 @@ DEFAULT_ERROR_RULES: frozenset[str] = frozenset(
         "SIZE001",
         "SIZE002",
         "LAY001",
+        "TYPE002",
+        "TYPE003",
     }
 )
 
@@ -106,11 +108,12 @@ class Config:
     size_exceptions: tuple[str, ...] = ()
     layout: str | None = None
     layout_exceptions: tuple[str, ...] = ()
+    strict_types: bool = False
     project_root: Path | None = None
 
     def severity_for(self, rule: str) -> Severity | None:
         """Return the configured Severity for a rule, or None if disabled."""
-        rule_upper = rule.upper()
+        rule_upper: str = rule.upper()
         if rule_upper in self.disabled_rules:
             return None
         if rule_upper in self.promoted_rules:
@@ -131,9 +134,11 @@ class Config:
         layers: tuple[LayerRule, ...] = (),
     ) -> Config:
         """Merge a plugin's default severities and layers without overriding user settings."""
-        merged_errors = self.error_rules | error_rules
-        merged_warnings = self.warning_rules | warning_rules
-        merged_layers = self.layers if self.has_custom_layers else (*self.layers, *layers)
+        merged_errors: frozenset[str] = self.error_rules | error_rules
+        merged_warnings: frozenset[str] = self.warning_rules | warning_rules
+        merged_layers: tuple[LayerRule, ...] = (
+            self.layers if self.has_custom_layers else (*self.layers, *layers)
+        )
         return replace(
             self,
             error_rules=merged_errors,

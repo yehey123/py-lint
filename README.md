@@ -53,7 +53,7 @@ jobs:
 Bare `# py-lint: ignore` without `[RULES]` and `-- reason` is rejected (`SUPP001`).
 
 ## Core Rules
-- **Errors:** `HYG001`, `SUPP001`, `TYPE001`, `TEST001`, `READ002`, `ASYNC001–003`, `TIME001`, `SOLID001` (configurable layers), `SOLID004`, `SIZE001` (file length), `SIZE002` (module-level functions per file), `LAY001` (src layout, off unless `layout = "src"`), plus `ruff` check + format.
+- **Errors:** `HYG001`, `SUPP001`, `TYPE001`, `TEST001`, `READ002`, `ASYNC001–003`, `TIME001`, `SOLID001` (configurable layers), `SOLID004`, `SIZE001` (file length), `SIZE002` (module-level functions per file), `LAY001` (src layout, off unless `layout = "src"`), `TYPE002` and `TYPE003` (strict types, off unless `strict_types = true`), plus `ruff` check + format.
 - **Warnings:** `READ001` (cognitive complexity + budgets), `SOLID005`, `SOLID006`.
 
 ## File Size and Layout
@@ -65,8 +65,10 @@ max_file_functions = 10       # SIZE002 limit for module-level functions (method
 size_exceptions = []          # exact project-relative paths, no globs
 layout = "src"                # enables LAY001
 layout_exceptions = []        # exact files, or folders ending in "/"
+strict_types = false          # TYPE002 (every declaration typed) and TYPE003 (no `Any`)
 ```
 - `size_exceptions` covers both SIZE001 and SIZE002; a listed file gets a warning only when it is within every limit that applies.
 - `SIZE002` counts module-level functions (sync and async, also below a module-level `if` or `try`; an `@overload` group counts once). Methods, nested functions and test or migration files are not counted.
+- `strict_types = true` turns on two errors. `TYPE002` flags every declaration without a type hint: module and class constants, locals, nested function locals, and `self.x` attributes (once per class), with a hint written as `name: <type> = ...`. Parameters, `global`/`nonlocal` names, loop, `with` and `except` targets, tuple unpacking, dunder names, `_`, `TypeVar`/`NewType`-style factories and Enum/Flag members are skipped. `TYPE003` flags every `Any` imported from `typing` or `typing_extensions` and every `typing.Any` attribute use. Migration files are exempt; test files are not.
 - `SIZE001` counts lines like `wc -l` (plus a last line without newline). Split the file into modules; inline ignores do not apply. A listed exception that is already within its limit gets a warning to remove it.
 - `LAY001` requires .py files under `src/<package>/` or `tests/` (root `conftest.py` is allowed), and a folder at or below `src/<package>/` with .py files needs an `__init__.py` (reported once per folder).

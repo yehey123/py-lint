@@ -9,7 +9,7 @@ from pathlib import Path
 def _add_check_args(check_p: argparse.ArgumentParser) -> None:
     check_p.add_argument("paths", nargs="*", help="Files or directories to check.")
     check_p.add_argument("--root", type=Path, default=Path.cwd(), help="Project root directory.")
-    changed_mode = check_p.add_mutually_exclusive_group()
+    changed_mode: argparse._MutuallyExclusiveGroup = check_p.add_mutually_exclusive_group()
     changed_mode.add_argument(
         "--diff", dest="diff_ref", default=None, help="Git base ref for diff filtering."
     )
@@ -65,12 +65,16 @@ def _add_hook_args(hook_p: argparse.ArgumentParser) -> None:
 
 
 def _build_parser() -> argparse.ArgumentParser:
-    parser = argparse.ArgumentParser(
+    parser: argparse.ArgumentParser = argparse.ArgumentParser(
         prog="py-lint", description="Python quality & SOLID/ACID linter."
     )
-    subparsers = parser.add_subparsers(dest="command", required=True)
-    check_p = subparsers.add_parser("check", help="Run py-lint on paths.")
+    subparsers: argparse._SubParsersAction[argparse.ArgumentParser] = parser.add_subparsers(
+        dest="command", required=True
+    )
+    check_p: argparse.ArgumentParser = subparsers.add_parser("check", help="Run py-lint on paths.")
     _add_check_args(check_p)
-    hook_p = subparsers.add_parser("hook", help="Run py-lint as an editor/agent PostToolUse hook.")
+    hook_p: argparse.ArgumentParser = subparsers.add_parser(
+        "hook", help="Run py-lint as an editor/agent PostToolUse hook."
+    )
     _add_hook_args(hook_p)
     return parser

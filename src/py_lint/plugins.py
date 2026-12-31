@@ -9,15 +9,16 @@ import inspect
 import logging
 from collections.abc import Callable
 from pathlib import Path
+from types import ModuleType
 from typing import Protocol, runtime_checkable
 
 from py_lint.config import Config, LayerRule
 from py_lint.models import Finding
 
-logger = logging.getLogger(__name__)
+logger: logging.Logger = logging.getLogger(__name__)
 
-API_VERSION = 1
-PLUGIN_GROUP = "py_lint.plugins"
+API_VERSION: int = 1
+PLUGIN_GROUP: str = "py_lint.plugins"
 
 
 @runtime_checkable
@@ -54,8 +55,8 @@ class PluginSpecError(ValueError):
 
     def __init__(self, spec: str, reason: str) -> None:
         super().__init__(f"{spec}: {reason}")
-        self.spec = spec
-        self.reason = reason
+        self.spec: str = spec
+        self.reason: str = reason
 
 
 class _PluginProblem(Exception):
@@ -81,7 +82,7 @@ def _load_spec(spec: str) -> RulePlugin:
     if not sep or not module_name or not attr_name:
         raise PluginSpecError(spec, "expected `module:ClassName`")
     try:
-        module = importlib.import_module(module_name)
+        module: ModuleType = importlib.import_module(module_name)
     except Exception as exc:
         raise PluginSpecError(spec, f"cannot import module {module_name!r}: {exc}") from exc
     if not hasattr(module, attr_name):
@@ -101,17 +102,17 @@ def discover_plugins(
     Entry points that fail to load are reported through `on_warning` (default: logger).
     Explicit specs that fail raise PluginSpecError.
     """
-    warn = logger.warning if on_warning is None else on_warning
+    warn: Callable[[str], None] = logger.warning if on_warning is None else on_warning
     by_name: dict[str, RulePlugin] = {}
 
     for ep in importlib.metadata.entry_points(group=PLUGIN_GROUP):
         try:
-            loaded = ep.load()
+            loaded: object = ep.load()
         except (ImportError, AttributeError, TypeError, ValueError, SyntaxError) as exc:
             warn(f"Failed to load plugin {ep.name!r}: {exc}")
             continue
         try:
-            plugin = _make_plugin(loaded)
+            plugin: RulePlugin = _make_plugin(loaded)
         except _PluginProblem as exc:
             warn(f"Plugin {ep.name!r} skipped: {exc}")
             continue

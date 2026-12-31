@@ -5,12 +5,13 @@ from __future__ import annotations
 import io
 import re
 import tokenize
+from collections.abc import Iterator
 from dataclasses import dataclass
 from enum import StrEnum
 from pathlib import Path
 
-_SUPPRESSION_PREFIX_RE = re.compile(r"#\s*py-lint:\s*ignore\b", re.IGNORECASE)
-_SUPPRESSION_FULL_RE = re.compile(
+_SUPPRESSION_PREFIX_RE: re.Pattern[str] = re.compile(r"#\s*py-lint:\s*ignore\b", re.IGNORECASE)
+_SUPPRESSION_FULL_RE: re.Pattern[str] = re.compile(
     r"#\s*py-lint:\s*ignore\s*\[\s*([^\]]*)\s*\]\s*--\s*(.+)$",
     re.IGNORECASE,
 )
@@ -50,12 +51,14 @@ def _parse_comment(
     col_offset: int,
     comment_text: str,
 ) -> tuple[Suppression | None, tuple[int, int, str] | None]:
-    prefix_match = _SUPPRESSION_PREFIX_RE.search(comment_text)
+    prefix_match: re.Match[str] | None = _SUPPRESSION_PREFIX_RE.search(comment_text)
     if prefix_match is None:
         return None, None
 
-    col = col_offset + prefix_match.start() + 1
-    full_match = _SUPPRESSION_FULL_RE.search(comment_text[prefix_match.start() :])
+    col: int = col_offset + prefix_match.start() + 1
+    full_match: re.Match[str] | None = _SUPPRESSION_FULL_RE.search(
+        comment_text[prefix_match.start() :]
+    )
     if full_match is None:
         return None, (
             lineno,
@@ -64,8 +67,8 @@ def _parse_comment(
         )
 
     raw_rules, raw_reason = full_match.group(1), full_match.group(2)
-    rules = frozenset(r.strip().upper() for r in raw_rules.split(",") if r.strip())
-    reason = raw_reason.strip()
+    rules: frozenset[str] = frozenset(r.strip().upper() for r in raw_rules.split(",") if r.strip())
+    reason: str = raw_reason.strip()
     if not rules:
         return None, (
             lineno,
@@ -89,7 +92,9 @@ def parse_suppressions(
     malformed: list[tuple[int, int, str]] = []
 
     try:
-        tokens = tokenize.generate_tokens(io.StringIO(source).readline)
+        tokens: Iterator[tokenize.TokenInfo] = tokenize.generate_tokens(
+            io.StringIO(source).readline
+        )
         for tok in tokens:
             if tok.type != tokenize.COMMENT:
                 continue
@@ -106,8 +111,8 @@ def parse_suppressions(
 
 def is_suppressed(finding: Finding, suppressions: dict[int, list[Suppression]]) -> bool:
     """Return True if any Suppression on finding.line covers finding.rule."""
-    line_suppressions = suppressions.get(finding.line)
+    line_suppressions: list[Suppression] | None = suppressions.get(finding.line)
     if not line_suppressions:
         return False
-    rule_upper = finding.rule.upper()
+    rule_upper: str = finding.rule.upper()
     return any(sup.rules is None or rule_upper in sup.rules for sup in line_suppressions)

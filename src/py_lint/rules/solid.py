@@ -5,10 +5,10 @@ from __future__ import annotations
 import ast
 from pathlib import Path
 
-from py_lint.config import Config, matches_any_glob
+from py_lint.config import Config, LayerRule, matches_any_glob
 from py_lint.models import Finding, Severity
 
-_IGNORED_CONSTANTS = frozenset(
+_IGNORED_CONSTANTS: frozenset[str] = frozenset(
     {
         "LOGGER",
         "ROUTER",
@@ -32,7 +32,7 @@ def _imported_modules(node: ast.Import | ast.ImportFrom) -> list[str]:
     return [node.module] if node.module else []
 
 
-def _matching_forbidden_layer(mod: str, active_layers: list[object]) -> object | None:
+def _matching_forbidden_layer(mod: str, active_layers: list[LayerRule]) -> LayerRule | None:
     for layer in active_layers:
         if any(mod == f or mod.startswith(f"{f}.") for f in layer.forbid_imports):
             return layer
@@ -46,7 +46,9 @@ def _check_solid001(
     severity: Severity,
 ) -> list[Finding]:
     """Enforce configured architectural layer import boundaries."""
-    active_layers = [layer for layer in config.layers if matches_any_glob(path, (layer.path_glob,))]
+    active_layers: list[LayerRule] = [
+        layer for layer in config.layers if matches_any_glob(path, (layer.path_glob,))
+    ]
     if not active_layers:
         return []
     findings: list[Finding] = []
@@ -55,7 +57,7 @@ def _check_solid001(
         if not isinstance(node, (ast.Import, ast.ImportFrom)):
             continue
         for mod in _imported_modules(node):
-            key = (node.lineno, mod)
+            key: tuple[int, str] = (node.lineno, mod)
             if key in seen:
                 continue
             if (layer := _matching_forbidden_layer(mod, active_layers)) is not None:
@@ -98,7 +100,7 @@ def _check_solid004(
 def _is_type_name_expr(expr: ast.expr) -> bool:
     if not isinstance(expr, ast.Attribute) or expr.attr != "__name__":
         return False
-    val = expr.value
+    val: ast.expr = expr.value
     if (
         isinstance(val, ast.Call)
         and isinstance(val.func, ast.Name)
@@ -119,7 +121,7 @@ def _check_solid005(
     for node in ast.walk(tree):
         if not isinstance(node, ast.Compare):
             continue
-        sides = [node.left, *node.comparators]
+        sides: list[ast.expr] = [node.left, *node.comparators]
         if any(_is_type_name_expr(s) for s in sides):
             findings.append(
                 Finding(
@@ -139,15 +141,19 @@ def _check_solid005(
 def _collect_module_constants(tree: ast.Module) -> list[tuple[str, int, int]]:
     hits: list[tuple[str, int, int]] = []
     for stmt in tree.body:
-        if not isinstance(stmt, ast.Assign):
+        targets: list[ast.expr]
+        if isinstance(stmt, ast.Assign):
+            targets = list(stmt.targets)
+        elif isinstance(stmt, ast.AnnAssign) and stmt.value is not None:
+            targets = [stmt.target]
+        else:
             continue
-        if not isinstance(stmt.value, ast.Constant) or not isinstance(
-            stmt.value.value, (int, float, str)
-        ):
+        value: ast.expr | None = stmt.value
+        if not isinstance(value, ast.Constant) or not isinstance(value.value, (int, float, str)):
             continue
         hits.extend(
             (target.id, stmt.lineno, stmt.col_offset)
-            for target in stmt.targets
+            for target in targets
             if isinstance(target, ast.Name)
             and len(target.id) >= 6
             and target.id.isupper()
@@ -161,7 +167,7 @@ def check_project_constants(
     config: Config,
 ) -> list[Finding]:
     """SOLID006: flag duplicate module-level ALL_CAPS constants across modules."""
-    severity = config.severity_for("SOLID006")
+    severity: Severity | None = config.severity_for("SOLID006")
     if severity is None:
         return []
     definitions: dict[str, list[tuple[Path, int, int]]] = {}
@@ -175,11 +181,11 @@ def check_project_constants(
 
     findings: list[Finding] = []
     for name, locs in definitions.items():
-        distinct_paths = sorted({p for p, _, _ in locs})
+        distinct_paths: list[Path] = sorted({p for p, _, _ in locs})
         if len(distinct_paths) < 2:
             continue
         for path, line, col in locs:
-            others = ", ".join(p.name for p in distinct_paths if p != path)
+            others: str = ", ".join(p.name for p in distinct_paths if p != path)
             findings.append(
                 Finding(
                     rule="SOLID006",

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import sys
+from argparse import ArgumentParser, Namespace
 
 from py_lint.cli.check import _run_check
 from py_lint.cli.hook import _run_hook
@@ -12,8 +13,8 @@ from py_lint.config import ConfigError
 
 def main(argv: list[str] | None = None) -> int:
     """CLI entry point for py-lint."""
-    parser = _build_parser()
-    args = parser.parse_args(argv)
+    parser: ArgumentParser = _build_parser()
+    args: Namespace = parser.parse_args(argv)
     if args.command == "check":
         try:
             return _run_check(args)

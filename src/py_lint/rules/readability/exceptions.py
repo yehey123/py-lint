@@ -36,7 +36,7 @@ def _check_read002(
     for node in ast.walk(tree):
         if not isinstance(node, ast.ExceptHandler):
             continue
-        is_broad = node.type is None or (
+        is_broad: bool = node.type is None or (
             isinstance(node.type, ast.Name) and node.type.id in {"Exception", "BaseException"}
         )
         if is_broad and not _handler_logs_or_raises(node):
