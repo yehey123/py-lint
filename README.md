@@ -20,7 +20,20 @@ pip install -e .
 py-lint check src tests
 py-lint check src --diff origin/main --format github
 py-lint check src --format sarif --output py-lint.sarif
+py-lint check --staged                      # only findings on staged lines (git diff --cached)
 ```
+
+`--staged` cannot be combined with `--diff`. It works from a subfolder, in a linked worktree and
+in a repository without commits. Only added lines are checked; a staged file is read from disk,
+so unstaged edits above a staged line can shift its number and make a finding missed or wrong.
+Plugin load failures exit 2 with `py-lint plugin error: <spec>: <reason>`.
+
+## Commit hook with plugins
+```sh
+#!/bin/sh
+exec py-lint check --staged --plugin py_lint_acid:AcidPlugin --plugin py_lint_pydantic:PydanticPlugin
+```
+Save as `.git/hooks/pre-commit` (or your `core.hooksPath`) and make it executable.
 
 ## Reusable GitHub Action
 ```yaml

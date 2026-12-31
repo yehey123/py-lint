@@ -9,16 +9,18 @@ from dataclasses import replace
 from pathlib import Path
 from typing import Any
 
-from py_lint.config import ConfigError, load_config
+from py_lint.config import Config, ConfigError, load_config
 from py_lint.diff import (
     changed_lines_from_git,
     filter_findings_by_baseline,
     filter_findings_by_diff,
     load_baseline,
+    staged_lines_from_git,
     write_baseline,
 )
 from py_lint.engine import analyze_files, collect_python_files
 from py_lint.models import Finding, Severity
+from py_lint.plugins import PluginSpecError, discover_plugins
 from py_lint.reporters import (
     format_agy_hook,
     format_claude_hook,
@@ -28,17 +30,17 @@ from py_lint.reporters import (
 )
 
 
-def _build_parser() -> argparse.ArgumentParser:
-    parser = argparse.ArgumentParser(
-        prog="py-lint", description="Python quality & SOLID/ACID linter."
-    )
-    subparsers = parser.add_subparsers(dest="command", required=True)
-
-    check_p = subparsers.add_parser("check", help="Run py-lint on paths.")
+def _add_check_args(check_p: argparse.ArgumentParser) -> None:
     check_p.add_argument("paths", nargs="*", help="Files or directories to check.")
     check_p.add_argument("--root", type=Path, default=Path.cwd(), help="Project root directory.")
-    check_p.add_argument(
+    changed_mode = check_p.add_mutually_exclusive_group()
+    changed_mode.add_argument(
         "--diff", dest="diff_ref", default=None, help="Git base ref for diff filtering."
+    )
+    changed_mode.add_argument(
+        "--staged",
+        action="store_true",
+        help="Report only findings on staged lines (git diff --cached).",
     )
     check_p.add_argument(
         "--format",
@@ -67,7 +69,8 @@ def _build_parser() -> argparse.ArgumentParser:
         help="Extra plugin spec (`module:ClassName`), repeatable.",
     )
 
-    hook_p = subparsers.add_parser("hook", help="Run py-lint as an editor/agent PostToolUse hook.")
+
+def _add_hook_args(hook_p: argparse.ArgumentParser) -> None:
     hook_p.add_argument(
         "--target",
         choices=("auto", "claude", "agy"),
@@ -84,6 +87,16 @@ def _build_parser() -> argparse.ArgumentParser:
         help="Extra plugin spec (`module:ClassName`), repeatable.",
     )
 
+
+def _build_parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(
+        prog="py-lint", description="Python quality & SOLID/ACID linter."
+    )
+    subparsers = parser.add_subparsers(dest="command", required=True)
+    check_p = subparsers.add_parser("check", help="Run py-lint on paths.")
+    _add_check_args(check_p)
+    hook_p = subparsers.add_parser("hook", help="Run py-lint as an editor/agent PostToolUse hook.")
+    _add_hook_args(hook_p)
     return parser
 
 
@@ -120,6 +133,31 @@ def _apply_baseline(
     return filter_findings_by_baseline(findings, baseline, root)
 
 
+def _warn_plugin(message: str) -> None:
+    print(f"py-lint plugin warning: {message}", file=sys.stderr)
+
+
+def _filter_staged_files(files: list[Path], root: Path) -> tuple[list[Path], dict[Path, set[int]]]:
+    changed = staged_lines_from_git(root)
+    return [f for f in files if f in changed], changed
+
+
+def _effective_config(args: argparse.Namespace, config: Config) -> Config:
+    if args.no_format:
+        config = replace(config, run_ruff_format=False)
+    if args.plugins:
+        config = replace(config, plugins=(*config.plugins, *args.plugins))
+    return config
+
+
+def _restrict_to_changes(
+    args: argparse.Namespace, files: list[Path], root: Path
+) -> tuple[list[Path], dict[Path, set[int]]]:
+    if args.staged:
+        return _filter_staged_files(files, root)
+    return _filter_diff_files(files, root, args.diff_ref)
+
+
 def _run_check(args: argparse.Namespace) -> int:
     root = args.root.resolve()
     try:
@@ -127,14 +165,21 @@ def _run_check(args: argparse.Namespace) -> int:
     except (OSError, ValueError) as exc:
         print(f"py-lint config error: {exc}", file=sys.stderr)
         return 2
+    config = _effective_config(args, config)
+    try:
+        plugins = discover_plugins(config.plugins, on_warning=_warn_plugin)
+    except PluginSpecError as exc:
+        print(f"py-lint plugin error: {exc}", file=sys.stderr)
+        return 2
 
     raw_paths = [Path(p) for p in args.paths] if args.paths else [Path(p) for p in config.paths]
     files = collect_python_files([p if p.is_absolute() else (root / p) for p in raw_paths], config)
 
     changed: dict[Path, set[int]] = {}
-    if args.diff_ref:
+    changed_mode = args.staged or args.diff_ref is not None
+    if changed_mode:
         try:
-            files, changed = _filter_diff_files(files, root, args.diff_ref)
+            files, changed = _restrict_to_changes(args, files, root)
         except (OSError, RuntimeError) as exc:
             print(f"py-lint git diff error: {exc}", file=sys.stderr)
             return 2
@@ -143,17 +188,14 @@ def _run_check(args: argparse.Namespace) -> int:
         _emit_output(_format_output(args.fmt, [], root), args.output)
         return 0
 
-    if args.no_format:
-        config = replace(config, run_ruff_format=False)
-    if args.plugins:
-        config = replace(config, plugins=(*config.plugins, *args.plugins))
-
-    findings, err = analyze_files(files, config, root=root, run_ruff_check=not args.no_ruff)
+    findings, err = analyze_files(
+        files, config, root=root, run_ruff_check=not args.no_ruff, plugins=plugins
+    )
     if err is not None:
         print(f"py-lint tool error: {err}", file=sys.stderr)
         return 2
 
-    if args.diff_ref:
+    if changed_mode:
         findings = filter_findings_by_diff(findings, changed)
     filtered = _apply_baseline(findings, args, root)
     if filtered is None:
@@ -220,6 +262,15 @@ def _emit_hook_result(
     return code
 
 
+def _emit_plugin_error(target: str, message: str) -> int:
+    text = f"py-lint plugin error: {message}"
+    if target == "agy":
+        print(json.dumps({"overwriteResult": text}))
+        return 0
+    print(text, file=sys.stderr)
+    return 2
+
+
 def _run_hook(args: argparse.Namespace) -> int:
     raw = sys.stdin.read().strip()
     if not raw:
@@ -253,12 +304,17 @@ def _run_hook(args: argparse.Namespace) -> int:
         return 2
     if args.plugins:
         config = replace(config, plugins=(*config.plugins, *args.plugins))
+    try:
+        plugins = discover_plugins(config.plugins)
+    except PluginSpecError as exc:
+        return _emit_plugin_error(target, str(exc))
     findings, err = analyze_files(
         [resolved],
         config,
         root=resolved.parent,
         include_project_rules=False,
         run_ruff_check=not args.no_ruff,
+        plugins=plugins,
     )
     return _emit_hook_result(target, findings, err, resolved, config, args.strict)
 

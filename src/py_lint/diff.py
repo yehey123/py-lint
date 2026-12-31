@@ -70,6 +70,114 @@ def changed_lines_from_git(repo_root: Path, base_ref: str) -> dict[Path, set[int
     return parse_unified_diff(proc.stdout, repo_root)
 
 
+_C_ESCAPES: dict[str, int] = {
+    "a": 7,
+    "b": 8,
+    "t": 9,
+    "n": 10,
+    "v": 11,
+    "f": 12,
+    "r": 13,
+    '"': 34,
+    "\\": 92,
+}
+
+
+def _unquote_git_path(raw: str) -> str:
+    body = raw[1:-1]
+    out = bytearray()
+    index = 0
+    while index < len(body):
+        char = body[index]
+        if char != "\\":
+            out.extend(char.encode("utf-8"))
+            index += 1
+        elif body[index + 1].isdigit():
+            out.append(int(body[index + 1 : index + 4], 8))
+            index += 4
+        else:
+            out.append(_C_ESCAPES[body[index + 1]])
+            index += 2
+    return out.decode("utf-8", errors="replace")
+
+
+def _staged_target(raw: str, top: Path) -> Path | None:
+    target = raw[:-1] if raw.endswith("\t") else raw
+    if target == "/dev/null":
+        return None
+    if target.startswith('"'):
+        target = _unquote_git_path(target)
+    if target.startswith("b/"):
+        target = target[2:]
+    return (top / target).resolve()
+
+
+def parse_staged_diff(diff_text: str, top: Path) -> dict[Path, set[int]]:
+    """Parse `git diff --cached --unified=0` text into added new-side line numbers per file."""
+    changed: dict[Path, set[int]] = {}
+    current: Path | None = None
+    in_header = False
+    for line in diff_text.splitlines():
+        if line.startswith("diff --git "):
+            current = None
+            in_header = True
+            continue
+        if line.startswith("@@"):
+            in_header = False
+        if in_header and line.startswith("+++ "):
+            current = _staged_target(line[4:], top)
+            continue
+        hunk_match = _HUNK_RE.match(line)
+        if current is None or hunk_match is None:
+            continue
+        start = int(hunk_match.group(1))
+        count_str = hunk_match.group(2)
+        count = 1 if count_str is None else int(count_str)
+        if count > 0:
+            changed.setdefault(current, set()).update(range(start, start + count))
+    return changed
+
+
+def _run_git(cwd: Path, args: list[str]) -> bytes:
+    try:
+        proc = subprocess.run(
+            ["git", *args],
+            cwd=cwd,
+            capture_output=True,
+            timeout=30,
+            check=False,
+        )
+    except subprocess.TimeoutExpired as exc:
+        raise RuntimeError(f"git {args[0]} timed out") from exc
+    if proc.returncode != 0:
+        detail = proc.stderr.decode("utf-8", errors="replace").strip()
+        if not detail:
+            detail = proc.stdout.decode("utf-8", errors="replace").strip()
+        raise RuntimeError(f"git {args[0]} failed: {detail}")
+    return proc.stdout
+
+
+def staged_lines_from_git(repo_root: Path) -> dict[Path, set[int]]:
+    """Return added line numbers of the staged (index vs HEAD) changes per resolved file."""
+    top = Path(_run_git(repo_root, ["rev-parse", "--show-toplevel"]).decode("utf-8").strip())
+    diff_bytes = _run_git(
+        top,
+        [
+            "-c",
+            "core.quotePath=false",
+            "diff",
+            "--cached",
+            "--unified=0",
+            "--no-color",
+            "--no-ext-diff",
+            "--find-renames",
+            "--src-prefix=a/",
+            "--dst-prefix=b/",
+        ],
+    )
+    return parse_staged_diff(diff_bytes.decode("utf-8", errors="replace"), top)
+
+
 def filter_findings_by_diff(
     findings: list[Finding],
     changed: dict[Path, set[int]],
