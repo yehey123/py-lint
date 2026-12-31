@@ -20,20 +20,27 @@ def _is_excluded(path: Path, exclude: tuple[str, ...] | list[str] | set[str]) ->
     return any(part in exclude_set for part in path.parts)
 
 
+def _collect_from_target(resolved: Path, exclude: tuple[str, ...]) -> list[Path]:
+    if not resolved.exists():
+        return []
+    if resolved.is_file():
+        return (
+            [resolved] if resolved.suffix == ".py" and not _is_excluded(resolved, exclude) else []
+        )
+    if resolved.is_dir():
+        return [
+            p.resolve()
+            for p in resolved.rglob("*.py")
+            if p.is_file() and not _is_excluded(p, exclude)
+        ]
+    return []
+
+
 def collect_python_files(targets: list[Path], config: Config) -> list[Path]:
     """Recursively gather `.py` files from *targets*, skipping excluded paths."""
     collected: set[Path] = set()
     for target in targets:
-        resolved = target.resolve()
-        if not resolved.exists():
-            continue
-        if resolved.is_file():
-            if resolved.suffix == ".py" and not _is_excluded(resolved, config.exclude):
-                collected.add(resolved)
-        elif resolved.is_dir():
-            for py_file in resolved.rglob("*.py"):
-                if py_file.is_file() and not _is_excluded(py_file, config.exclude):
-                    collected.add(py_file.resolve())
+        collected.update(_collect_from_target(target.resolve(), config.exclude))
     return sorted(collected)
 
 
@@ -57,38 +64,22 @@ def _analyze_single_file(
     try:
         source = path.read_text(encoding="utf-8")
     except OSError as exc:
-        return (
-            [
-                Finding(
-                    rule="SYNTAX001",
-                    severity=Severity.ERROR,
-                    path=path,
-                    line=1,
-                    col=0,
-                    message=f"Unable to read file: {exc}",
-                )
-            ],
-            None,
-        )
+        msg = f"Unable to read file: {exc}"
+        return [Finding("SYNTAX001", Severity.ERROR, path, 1, 0, msg)], None
 
     try:
         tree = ast.parse(source, filename=str(path))
     except SyntaxError as exc:
-        hyg_findings = check_tool_artifacts(path, source, config)
-        return (
-            [
-                *hyg_findings,
-                Finding(
-                    rule="SYNTAX001",
-                    severity=Severity.ERROR,
-                    path=path,
-                    line=exc.lineno or 1,
-                    col=exc.offset or 0,
-                    message=f"Syntax error: {exc.msg}",
-                ),
-            ],
-            None,
+        hyg = check_tool_artifacts(path, source, config)
+        err = Finding(
+            "SYNTAX001",
+            Severity.ERROR,
+            path,
+            exc.lineno or 1,
+            exc.offset or 0,
+            f"Syntax error: {exc.msg}",
         )
+        return [*hyg, err], None
 
     suppressions, malformed = parse_suppressions(source)
     raw_findings: list[Finding] = []
@@ -112,6 +103,21 @@ def _analyze_single_file(
 
     filtered = [f for f in raw_findings if not is_suppressed(f, suppressions)]
     return filtered, (path, source, tree)
+
+
+def _run_project_rules(
+    parsed: list[tuple[Path, str, ast.Module]],
+    active_plugins: list[RulePlugin],
+    effective_config: Config,
+) -> list[Finding]:
+    parsed_map = {p: (src, tree) for p, src, tree in parsed}
+    project_findings = check_all_project_rules(parsed_map, effective_config)
+    for plugin in active_plugins:
+        project_findings.extend(plugin.check_project(parsed_map, effective_config))
+    suppressions_by_path = {p: parse_suppressions(src)[0] for p, src, _ in parsed}
+    return [
+        f for f in project_findings if not is_suppressed(f, suppressions_by_path.get(f.path, {}))
+    ]
 
 
 def analyze_files(
@@ -139,16 +145,7 @@ def analyze_files(
             parsed.append(parsed_entry)
 
     if include_project_rules and (len(parsed) > 1 or effective_config.enforce_tenant_models):
-        parsed_map = {p: (src, tree) for p, src, tree in parsed}
-        project_findings = check_all_project_rules(parsed_map, effective_config)
-        for plugin in active_plugins:
-            project_findings.extend(plugin.check_project(parsed_map, effective_config))
-        suppressions_by_path = {p: parse_suppressions(src)[0] for p, src, _ in parsed}
-        all_findings.extend(
-            f
-            for f in project_findings
-            if not is_suppressed(f, suppressions_by_path.get(f.path, {}))
-        )
+        all_findings.extend(_run_project_rules(parsed, active_plugins, effective_config))
 
     if run_ruff_check and effective_config.run_ruff:
         ruff_findings, err = run_ruff(files, effective_config, cwd=root)

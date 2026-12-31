@@ -32,6 +32,13 @@ def _imported_modules(node: ast.Import | ast.ImportFrom) -> list[str]:
     return [node.module] if node.module else []
 
 
+def _matching_forbidden_layer(mod: str, active_layers: list[object]) -> object | None:
+    for layer in active_layers:
+        if any(mod == f or mod.startswith(f"{f}.") for f in layer.forbid_imports):
+            return layer
+    return None
+
+
 def _check_solid001(
     path: Path,
     tree: ast.Module,
@@ -51,20 +58,18 @@ def _check_solid001(
             key = (node.lineno, mod)
             if key in seen:
                 continue
-            for layer in active_layers:
-                if any(mod == f or mod.startswith(f"{f}.") for f in layer.forbid_imports):
-                    seen.add(key)
-                    findings.append(
-                        Finding(
-                            rule="SOLID001",
-                            severity=severity,
-                            path=path,
-                            line=node.lineno,
-                            col=node.col_offset,
-                            message=f"Layer `{layer.path_glob}` forbids importing `{mod}`",
-                        )
+            if (layer := _matching_forbidden_layer(mod, active_layers)) is not None:
+                seen.add(key)
+                findings.append(
+                    Finding(
+                        rule="SOLID001",
+                        severity=severity,
+                        path=path,
+                        line=node.lineno,
+                        col=node.col_offset,
+                        message=f"Layer `{layer.path_glob}` forbids importing `{mod}`",
                     )
-                    break
+                )
     return findings
 
 

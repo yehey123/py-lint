@@ -82,6 +82,39 @@ def _check_async001(
     return findings
 
 
+def _check_async_call(
+    path: Path,
+    fn_name: str,
+    inner: ast.Call,
+    sev_002: Severity | None,
+    sev_003: Severity | None,
+) -> list[Finding]:
+    out: list[Finding] = []
+    if sev_002 is not None and (blocking := _is_blocking_call(inner)) is not None:
+        out.append(
+            Finding(
+                rule="ASYNC002",
+                severity=sev_002,
+                path=path,
+                line=inner.lineno,
+                col=inner.col_offset,
+                message=f"Blocking call `{blocking}()` inside `async def {fn_name}`",
+            )
+        )
+    if sev_003 is not None and _dotted_name(inner.func) == "asyncio.get_event_loop":
+        out.append(
+            Finding(
+                rule="ASYNC003",
+                severity=sev_003,
+                path=path,
+                line=inner.lineno,
+                col=inner.col_offset,
+                message="Use `asyncio.get_running_loop()` inside `async def`",
+            )
+        )
+    return out
+
+
 def _check_async002_and_003(
     path: Path,
     tree: ast.Module,
@@ -94,30 +127,8 @@ def _check_async002_and_003(
         if not isinstance(node, ast.AsyncFunctionDef):
             continue
         for inner in _walk_async_body(node):
-            if not isinstance(inner, ast.Call):
-                continue
-            if sev_002 is not None and (blocking := _is_blocking_call(inner)) is not None:
-                findings.append(
-                    Finding(
-                        rule="ASYNC002",
-                        severity=sev_002,
-                        path=path,
-                        line=inner.lineno,
-                        col=inner.col_offset,
-                        message=f"Blocking call `{blocking}()` inside `async def {node.name}`",
-                    )
-                )
-            if sev_003 is not None and _dotted_name(inner.func) == "asyncio.get_event_loop":
-                findings.append(
-                    Finding(
-                        rule="ASYNC003",
-                        severity=sev_003,
-                        path=path,
-                        line=inner.lineno,
-                        col=inner.col_offset,
-                        message="Use `asyncio.get_running_loop()` inside `async def`",
-                    )
-                )
+            if isinstance(inner, ast.Call):
+                findings.extend(_check_async_call(path, node.name, inner, sev_002, sev_003))
     return findings
 
 

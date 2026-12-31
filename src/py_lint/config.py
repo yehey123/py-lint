@@ -226,34 +226,46 @@ def _parse_severity_overrides(raw: dict[str, Any]) -> dict[str, Any]:
     }
 
 
+def _apply_field_parsers(
+    raw: dict[str, Any], updates: dict[str, Any], fields: tuple[str, ...], parser: Any
+) -> None:
+    for field_name in fields:
+        if field_name in raw:
+            updates[field_name] = parser(raw[field_name], field_name)
+
+
 def _parse_scalar_overrides(raw: dict[str, Any]) -> dict[str, Any]:
     updates: dict[str, Any] = {}
-    for field_name in (
-        "paths",
-        "exclude",
-        "plugins",
-        "route_globs",
-        "service_globs",
-        "model_globs",
-        "migration_globs",
-        "test_globs",
-    ):
-        if field_name in raw:
-            updates[field_name] = _as_str_tuple(raw[field_name], field_name)
-    for field_name in ("run_ruff", "run_ruff_format"):
-        if field_name in raw:
-            updates[field_name] = _as_bool(raw[field_name], field_name)
-    for field_name in (
-        "max_function_loc",
-        "max_cognitive_complexity",
-        "max_nesting",
-        "max_args",
-        "max_locals",
-        "max_route_db_ops",
-        "hook_max_lines",
-    ):
-        if field_name in raw:
-            updates[field_name] = _as_int(raw[field_name], field_name)
+    _apply_field_parsers(
+        raw,
+        updates,
+        (
+            "paths",
+            "exclude",
+            "plugins",
+            "route_globs",
+            "service_globs",
+            "model_globs",
+            "migration_globs",
+            "test_globs",
+        ),
+        _as_str_tuple,
+    )
+    _apply_field_parsers(raw, updates, ("run_ruff", "run_ruff_format"), _as_bool)
+    _apply_field_parsers(
+        raw,
+        updates,
+        (
+            "max_function_loc",
+            "max_cognitive_complexity",
+            "max_nesting",
+            "max_args",
+            "max_locals",
+            "max_route_db_ops",
+            "hook_max_lines",
+        ),
+        _as_int,
+    )
     if "ruff_rules" in raw:
         updates["ruff_rules"] = _as_str(raw["ruff_rules"], "ruff_rules")
     if "tenant_tables_ignore" in raw:

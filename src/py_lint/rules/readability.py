@@ -269,6 +269,17 @@ def _check_test001(
     ]
 
 
+def _exceeded_budgets(node: ast.FunctionDef | ast.AsyncFunctionDef, config: Config) -> list[str]:
+    checks = (
+        ("loc", (node.end_lineno or node.lineno) - node.lineno + 1, config.max_function_loc),
+        ("cognitive", cognitive_complexity(node), config.max_cognitive_complexity),
+        ("nesting", max_nesting_depth(node), config.max_nesting),
+        ("args", _count_params(node), config.max_args),
+        ("locals", _count_locals(node), config.max_locals),
+    )
+    return [f"{name}={val}>{limit}" for name, val, limit in checks if val > limit]
+
+
 def _check_read001(
     path: Path,
     tree: ast.Module,
@@ -280,22 +291,7 @@ def _check_read001(
     for node in ast.walk(tree):
         if not isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
             continue
-        loc = (node.end_lineno or node.lineno) - node.lineno + 1
-        cc = cognitive_complexity(node)
-        nesting = max_nesting_depth(node)
-        args_count = _count_params(node)
-        locals_count = _count_locals(node)
-        exceeded: list[str] = []
-        if loc > config.max_function_loc:
-            exceeded.append(f"loc={loc}>{config.max_function_loc}")
-        if cc > config.max_cognitive_complexity:
-            exceeded.append(f"cognitive={cc}>{config.max_cognitive_complexity}")
-        if nesting > config.max_nesting:
-            exceeded.append(f"nesting={nesting}>{config.max_nesting}")
-        if args_count > config.max_args:
-            exceeded.append(f"args={args_count}>{config.max_args}")
-        if locals_count > config.max_locals:
-            exceeded.append(f"locals={locals_count}>{config.max_locals}")
+        exceeded = _exceeded_budgets(node, config)
         if exceeded:
             findings.append(
                 Finding(
@@ -310,22 +306,22 @@ def _check_read001(
     return findings
 
 
+def _call_logs_exception(call: ast.Call) -> bool:
+    if isinstance(call.func, ast.Attribute) and call.func.attr == "exception":
+        return True
+    return any(
+        kw.arg == "exc_info" and isinstance(kw.value, ast.Constant) and kw.value.value is True
+        for kw in call.keywords
+    )
+
+
 def _handler_logs_or_raises(handler: ast.ExceptHandler) -> bool:
     """Return True if an except handler raises or logs with exception/exc_info."""
-    for child in ast.walk(handler):
-        if isinstance(child, ast.Raise):
-            return True
-        if isinstance(child, ast.Call):
-            if isinstance(child.func, ast.Attribute) and child.func.attr == "exception":
-                return True
-            for kw in child.keywords:
-                if (
-                    kw.arg == "exc_info"
-                    and isinstance(kw.value, ast.Constant)
-                    and kw.value.value is True
-                ):
-                    return True
-    return False
+    return any(
+        isinstance(child, ast.Raise)
+        or (isinstance(child, ast.Call) and _call_logs_exception(child))
+        for child in ast.walk(handler)
+    )
 
 
 def _check_read002(

@@ -105,6 +105,21 @@ def _filter_diff_files(
     return [f for f in files if f in changed_set], changed
 
 
+def _apply_baseline(
+    findings: list[Finding], args: argparse.Namespace, root: Path
+) -> list[Finding] | None:
+    if args.write_baseline is not None:
+        write_baseline(args.write_baseline, findings, root)
+    if args.baseline is None:
+        return findings
+    try:
+        baseline = load_baseline(args.baseline)
+    except (OSError, ValueError, json.JSONDecodeError) as exc:
+        print(f"py-lint baseline error: {exc}", file=sys.stderr)
+        return None
+    return filter_findings_by_baseline(findings, baseline, root)
+
+
 def _run_check(args: argparse.Namespace) -> int:
     root = args.root.resolve()
     try:
@@ -114,8 +129,7 @@ def _run_check(args: argparse.Namespace) -> int:
         return 2
 
     raw_paths = [Path(p) for p in args.paths] if args.paths else [Path(p) for p in config.paths]
-    targets = [p if p.is_absolute() else (root / p) for p in raw_paths]
-    files = collect_python_files(targets, config)
+    files = collect_python_files([p if p.is_absolute() else (root / p) for p in raw_paths], config)
 
     changed: dict[Path, set[int]] = {}
     if args.diff_ref:
@@ -141,22 +155,14 @@ def _run_check(args: argparse.Namespace) -> int:
 
     if args.diff_ref:
         findings = filter_findings_by_diff(findings, changed)
-    if args.write_baseline is not None:
-        write_baseline(args.write_baseline, findings, root)
-    if args.baseline is not None:
-        try:
-            baseline = load_baseline(args.baseline)
-        except (OSError, ValueError, json.JSONDecodeError) as exc:
-            print(f"py-lint baseline error: {exc}", file=sys.stderr)
-            return 2
-        findings = filter_findings_by_baseline(findings, baseline, root)
+    filtered = _apply_baseline(findings, args, root)
+    if filtered is None:
+        return 2
 
-    _emit_output(_format_output(args.fmt, findings, root), args.output)
-    has_error = any(f.severity == Severity.ERROR for f in findings)
-    has_warning = any(f.severity == Severity.WARNING for f in findings)
-    if has_error or (args.strict and has_warning):
-        return 1
-    return 0
+    _emit_output(_format_output(args.fmt, filtered, root), args.output)
+    has_error = any(f.severity == Severity.ERROR for f in filtered)
+    has_warning = any(f.severity == Severity.WARNING for f in filtered)
+    return 1 if has_error or (args.strict and has_warning) else 0
 
 
 def _emit_output(output: str, output_path: Path | None) -> None:
@@ -190,6 +196,30 @@ def _extract_hook_path(payload: dict[str, Any], target: str) -> str:
     return str(tool_input.get("file_path", ""))
 
 
+def _emit_hook_result(
+    target: str,
+    findings: list[Finding],
+    err: str | None,
+    resolved: Path,
+    config: Any,
+    strict: bool,
+) -> int:
+    if err is not None:
+        if target == "agy":
+            print(json.dumps({"overwriteResult": f"py-lint tool error: {err}"}))
+            return 0
+        print(f"py-lint tool error: {err}", file=sys.stderr)
+        return 2
+    if target == "agy":
+        out, code = format_agy_hook(findings, resolved.parent, config.hook_max_lines, strict)
+        print(out)
+        return code
+    out, code = format_claude_hook(findings, resolved.parent, config.hook_max_lines, strict)
+    if out:
+        print(out, file=sys.stderr)
+    return code
+
+
 def _run_hook(args: argparse.Namespace) -> int:
     raw = sys.stdin.read().strip()
     if not raw:
@@ -206,13 +236,8 @@ def _run_hook(args: argparse.Namespace) -> int:
         return 0
 
     raw_path = _extract_hook_path(payload, target)
-    if not raw_path or not raw_path.endswith(".py"):
-        if target == "agy":
-            print("{}")
-        return 0
-
-    file_path = Path(raw_path)
-    if not file_path.exists():
+    file_path = Path(raw_path) if raw_path and raw_path.endswith(".py") else None
+    if file_path is None or not file_path.exists():
         if target == "agy":
             print("{}")
         return 0
@@ -228,23 +253,7 @@ def _run_hook(args: argparse.Namespace) -> int:
         include_project_rules=False,
         run_ruff_check=not args.no_ruff,
     )
-
-    if err is not None:
-        if target == "agy":
-            print(json.dumps({"overwriteResult": f"py-lint tool error: {err}"}))
-            return 0
-        print(f"py-lint tool error: {err}", file=sys.stderr)
-        return 2
-
-    if target == "agy":
-        out, code = format_agy_hook(findings, resolved.parent, config.hook_max_lines, args.strict)
-        print(out)
-        return code
-
-    out, code = format_claude_hook(findings, resolved.parent, config.hook_max_lines, args.strict)
-    if out:
-        print(out, file=sys.stderr)
-    return code
+    return _emit_hook_result(target, findings, err, resolved, config, args.strict)
 
 
 def main(argv: list[str] | None = None) -> int:

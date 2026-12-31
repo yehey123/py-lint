@@ -12,6 +12,15 @@ _HUNK_RE = re.compile(r"^@@ -\d+(?:,\d+)? \+(\d+)(?:,(\d+))? @@")
 _FILE_LEVEL_RULES: frozenset[str] = frozenset({"RUFF_FMT", "SOLID002"})
 
 
+def _parse_diff_target(line: str, repo_root: Path) -> Path | None:
+    target = line[4:].strip()
+    if target == "/dev/null":
+        return None
+    if target.startswith("b/"):
+        target = target[2:]
+    return (repo_root / target).resolve()
+
+
 def parse_unified_diff(diff_text: str, repo_root: Path) -> dict[Path, set[int]]:
     """Parse unified diff text into a mapping of resolved file paths to added line numbers."""
     changed: dict[Path, set[int]] = {}
@@ -19,21 +28,12 @@ def parse_unified_diff(diff_text: str, repo_root: Path) -> dict[Path, set[int]]:
 
     for line in diff_text.splitlines():
         if line.startswith("+++ "):
-            target = line[4:].strip()
-            if target == "/dev/null":
-                current_path = None
-                continue
-            if target.startswith("b/"):
-                target = target[2:]
-            current_path = (repo_root / target).resolve()
-            changed.setdefault(current_path, set())
+            current_path = _parse_diff_target(line, repo_root)
+            if current_path is not None:
+                changed.setdefault(current_path, set())
             continue
 
-        if current_path is None:
-            continue
-
-        hunk_match = _HUNK_RE.match(line)
-        if hunk_match is not None:
+        if current_path is not None and (hunk_match := _HUNK_RE.match(line)) is not None:
             start = int(hunk_match.group(1))
             count_str = hunk_match.group(2)
             count = 1 if count_str is None else int(count_str)
