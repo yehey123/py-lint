@@ -7,7 +7,7 @@ from pathlib import Path
 
 from py_lint.config import Config
 from py_lint.models import Finding
-from py_lint.rules import async_time, readability, solid
+from py_lint.rules import async_time, readability, solid, type_hints
 
 
 def check_all_file_rules(
@@ -21,6 +21,7 @@ def check_all_file_rules(
     findings.extend(readability.check_file(path, source, tree, config))
     findings.extend(async_time.check_file(path, source, tree, config))
     findings.extend(solid.check_file(path, source, tree, config))
+    findings.extend(type_hints.check_file(path, source, tree, config))
     return findings
 
 

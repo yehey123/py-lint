@@ -7,16 +7,18 @@ import importlib
 import importlib.metadata
 import inspect
 import logging
+from collections.abc import Callable
 from pathlib import Path
+from types import ModuleType
 from typing import Protocol, runtime_checkable
 
 from py_lint.config import Config, LayerRule
 from py_lint.models import Finding
 
-logger = logging.getLogger(__name__)
+logger: logging.Logger = logging.getLogger(__name__)
 
-API_VERSION = 1
-PLUGIN_GROUP = "py_lint.plugins"
+API_VERSION: int = 1
+PLUGIN_GROUP: str = "py_lint.plugins"
 
 
 @runtime_checkable
@@ -48,53 +50,76 @@ class RulePlugin(Protocol):
         ...
 
 
-def _instantiate_and_validate(obj: object, label: str) -> RulePlugin | None:
+class PluginSpecError(ValueError):
+    """An explicit `module:ClassName` plugin spec could not be loaded."""
+
+    def __init__(self, spec: str, reason: str) -> None:
+        super().__init__(f"{spec}: {reason}")
+        self.spec: str = spec
+        self.reason: str = reason
+
+
+class _PluginProblem(Exception):
+    pass
+
+
+def _make_plugin(obj: object) -> RulePlugin:
     if inspect.isclass(obj):
-        obj = obj()
+        try:
+            obj = obj()
+        except Exception as exc:
+            raise _PluginProblem(f"cannot instantiate: {exc}") from exc
     if not isinstance(obj, RulePlugin):
-        logger.warning("Plugin %r does not satisfy RulePlugin protocol — skipped", label)
-        return None
+        raise _PluginProblem("not a valid RulePlugin (missing protocol members)")
     if obj.api_version != API_VERSION:
-        logger.warning(
-            "Plugin %r has api_version=%r, core requires %d — skipped",
-            label,
-            obj.api_version,
-            API_VERSION,
-        )
-        return None
+        raise _PluginProblem(f"api_version={obj.api_version!r}, core requires {API_VERSION}")
     return obj
 
 
-def _load_spec(spec: str) -> RulePlugin | None:
-    """Load a plugin from a `module:attr` specification."""
+def _load_spec(spec: str) -> RulePlugin:
+    """Load a plugin from a `module:attr` specification, raising PluginSpecError on failure."""
     module_name, sep, attr_name = spec.partition(":")
     if not sep or not module_name or not attr_name:
-        raise ValueError(f"Invalid plugin spec {spec!r}; expected `module:ClassName`")
-    module = importlib.import_module(module_name)
-    obj: object = getattr(module, attr_name)
-    plugin = _instantiate_and_validate(obj, spec)
-    if plugin is None:
-        raise ValueError(f"Plugin {spec!r} does not satisfy RulePlugin v{API_VERSION}")
-    return plugin
+        raise PluginSpecError(spec, "expected `module:ClassName`")
+    try:
+        module: ModuleType = importlib.import_module(module_name)
+    except Exception as exc:
+        raise PluginSpecError(spec, f"cannot import module {module_name!r}: {exc}") from exc
+    if not hasattr(module, attr_name):
+        raise PluginSpecError(spec, f"module {module_name!r} has no attribute {attr_name!r}")
+    try:
+        return _make_plugin(getattr(module, attr_name))
+    except _PluginProblem as exc:
+        raise PluginSpecError(spec, str(exc)) from exc
 
 
-def discover_plugins(extra_specs: tuple[str, ...] = ()) -> list[RulePlugin]:
-    """Discover installed `py_lint.plugins` entry points plus explicit `module:attr` specs."""
+def discover_plugins(
+    extra_specs: tuple[str, ...] = (),
+    on_warning: Callable[[str], None] | None = None,
+) -> list[RulePlugin]:
+    """Discover installed `py_lint.plugins` entry points plus explicit `module:attr` specs.
+
+    Entry points that fail to load are reported through `on_warning` (default: logger).
+    Explicit specs that fail raise PluginSpecError.
+    """
+    warn: Callable[[str], None] = logger.warning if on_warning is None else on_warning
     by_name: dict[str, RulePlugin] = {}
 
     for ep in importlib.metadata.entry_points(group=PLUGIN_GROUP):
         try:
-            loaded = ep.load()
-        except (ImportError, AttributeError, TypeError, ValueError) as exc:
-            logger.warning("Failed to load plugin %r: %s", ep.name, exc)
+            loaded: object = ep.load()
+        except (ImportError, AttributeError, TypeError, ValueError, SyntaxError) as exc:
+            warn(f"Failed to load plugin {ep.name!r}: {exc}")
             continue
-        plugin = _instantiate_and_validate(loaded, ep.name)
-        if plugin is not None:
-            by_name[plugin.name] = plugin
+        try:
+            plugin: RulePlugin = _make_plugin(loaded)
+        except _PluginProblem as exc:
+            warn(f"Plugin {ep.name!r} skipped: {exc}")
+            continue
+        by_name[plugin.name] = plugin
 
     for spec in extra_specs:
         plugin = _load_spec(spec)
-        if plugin is not None:
-            by_name[plugin.name] = plugin
+        by_name[plugin.name] = plugin
 
     return [by_name[name] for name in sorted(by_name)]

@@ -4,10 +4,69 @@ from __future__ import annotations
 
 import json
 from pathlib import Path
-from typing import Any
+from typing import TypedDict
 
 from py_lint import __version__
 from py_lint.models import Finding, Severity
+
+
+class SarifText(TypedDict):
+    text: str
+
+
+class SarifRule(TypedDict):
+    id: str
+    shortDescription: SarifText
+
+
+class SarifArtifactLocation(TypedDict):
+    uri: str
+
+
+class SarifRegion(TypedDict):
+    startLine: int
+    startColumn: int
+
+
+class SarifPhysicalLocation(TypedDict):
+    artifactLocation: SarifArtifactLocation
+    region: SarifRegion
+
+
+class SarifLocation(TypedDict):
+    physicalLocation: SarifPhysicalLocation
+
+
+class SarifResult(TypedDict):
+    ruleId: str
+    level: str
+    message: SarifText
+    locations: list[SarifLocation]
+
+
+class SarifDriver(TypedDict):
+    name: str
+    version: str
+    rules: list[SarifRule]
+
+
+class SarifTool(TypedDict):
+    driver: SarifDriver
+
+
+class SarifRun(TypedDict):
+    tool: SarifTool
+    results: list[SarifResult]
+
+
+SarifLog = TypedDict(
+    "SarifLog",
+    {
+        "$schema": str,
+        "version": str,
+        "runs": list[SarifRun],
+    },
+)
 
 
 def rel_display(path: Path, root: Path) -> str:
@@ -24,9 +83,10 @@ def format_text(findings: list[Finding], root: Path) -> str:
         return "py-lint: 0 errors, 0 warnings"
 
     lines: list[str] = []
-    errors = 0
-    warnings = 0
+    errors: int = 0
+    warnings: int = 0
     for f in findings:
+        tag: str
         if f.severity == Severity.ERROR:
             errors += 1
             tag = "ERROR"
@@ -47,10 +107,10 @@ def format_github(findings: list[Finding], root: Path) -> str:
     """Format findings as GitHub Actions workflow commands."""
     lines: list[str] = []
     for f in findings:
-        level = "error" if f.severity == Severity.ERROR else "warning"
-        file_str = _escape_github(rel_display(f.path, root))
-        title_str = _escape_github(f.rule)
-        msg_str = _escape_github(f.message)
+        level: str = "error" if f.severity == Severity.ERROR else "warning"
+        file_str: str = _escape_github(rel_display(f.path, root))
+        title_str: str = _escape_github(f.rule)
+        msg_str: str = _escape_github(f.message)
         lines.append(
             f"::{level} file={file_str},line={f.line},col={f.col},title={title_str}::{msg_str}"
         )
@@ -59,8 +119,8 @@ def format_github(findings: list[Finding], root: Path) -> str:
 
 def format_sarif(findings: list[Finding], root: Path) -> str:
     """Format findings as a SARIF 2.1.0 JSON document."""
-    seen_rules: dict[str, dict[str, Any]] = {}
-    results: list[dict[str, Any]] = []
+    seen_rules: dict[str, SarifRule] = {}
+    results: list[SarifResult] = []
 
     for f in findings:
         if f.rule not in seen_rules:
@@ -68,7 +128,7 @@ def format_sarif(findings: list[Finding], root: Path) -> str:
                 "id": f.rule,
                 "shortDescription": {"text": f.rule},
             }
-        level = "error" if f.severity == Severity.ERROR else "warning"
+        level: str = "error" if f.severity == Severity.ERROR else "warning"
         results.append(
             {
                 "ruleId": f.rule,
@@ -90,7 +150,7 @@ def format_sarif(findings: list[Finding], root: Path) -> str:
             }
         )
 
-    sarif: dict[str, Any] = {
+    sarif: SarifLog = {
         "$schema": "https://raw.githubusercontent.com/oasis-tcs/sarif-spec/main/Schemata/sarif-schema-2.1.0.json",
         "version": "2.1.0",
         "runs": [
@@ -116,10 +176,10 @@ def _blocking_findings(findings: list[Finding], strict: bool) -> list[Finding]:
 
 
 def _truncate_lines(text: str, max_lines: int) -> str:
-    lines = text.splitlines()
+    lines: list[str] = text.splitlines()
     if len(lines) <= max_lines:
         return text
-    kept = lines[: max(1, max_lines - 1)]
+    kept: list[str] = lines[: max(1, max_lines - 1)]
     kept.append(f"... ({len(lines) - len(kept)} more lines truncated)")
     return "\n".join(kept)
 
@@ -131,10 +191,10 @@ def format_claude_hook(
     strict: bool = False,
 ) -> tuple[str, int]:
     """Format blocking findings for a Claude Code hook (exit 2 when blocking)."""
-    blocking = _blocking_findings(findings, strict)
+    blocking: list[Finding] = _blocking_findings(findings, strict)
     if not blocking:
         return ("", 0)
-    msg = _truncate_lines(format_text(blocking, root), max_lines)
+    msg: str = _truncate_lines(format_text(blocking, root), max_lines)
     return (msg, 2)
 
 
@@ -145,8 +205,8 @@ def format_agy_hook(
     strict: bool = False,
 ) -> tuple[str, int]:
     """Format blocking findings for an agy hook (`{"overwriteResult": ...}`, exit 0)."""
-    blocking = _blocking_findings(findings, strict)
+    blocking: list[Finding] = _blocking_findings(findings, strict)
     if not blocking:
         return ("{}", 0)
-    msg = _truncate_lines(format_text(blocking, root), max_lines)
+    msg: str = _truncate_lines(format_text(blocking, root), max_lines)
     return (json.dumps({"overwriteResult": msg}), 0)

@@ -7,8 +7,8 @@ import ast
 
 def _cc_boolop(node: ast.BoolOp, nesting: int) -> int:
     """Compute cognitive complexity for a boolean expression chain."""
-    score = 1
-    op_type = type(node.op)
+    score: int = 1
+    op_type: type[ast.boolop] = type(node.op)
     for value in node.values:
         if isinstance(value, ast.BoolOp):
             if type(value.op) is not op_type:
@@ -38,7 +38,7 @@ def _cc_expr(node: ast.AST, nesting: int) -> int:
 
 def _cc_if(node: ast.If, nesting: int, is_elif: bool = False) -> int:
     """Compute cognitive complexity for an if/elif/else chain."""
-    score = 1 if is_elif else 1 + nesting
+    score: int = 1 if is_elif else 1 + nesting
     score += _cc_expr(node.test, nesting)
     score += _cc_stmts(node.body, nesting + 1)
     if len(node.orelse) == 1 and isinstance(node.orelse[0], ast.If):
@@ -53,7 +53,7 @@ def _cc_stmt(stmt: ast.stmt, nesting: int) -> int:
     if isinstance(stmt, ast.If):
         return _cc_if(stmt, nesting)
     if isinstance(stmt, (ast.For, ast.AsyncFor, ast.While)):
-        score = 1 + nesting + _cc_stmts(stmt.body, nesting + 1)
+        score: int = 1 + nesting + _cc_stmts(stmt.body, nesting + 1)
         if stmt.orelse:
             score += 1 + _cc_stmts(stmt.orelse, nesting + 1)
         return score

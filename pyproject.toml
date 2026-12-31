@@ -18,6 +18,9 @@ py-lint = "py_lint.cli:main"
 [tool.setuptools.packages.find]
 where = ["src"]
 
+[tool.setuptools.package-data]
+py_lint = ["py.typed"]
+
 [tool.ruff]
 line-length = 100
 target-version = "py311"
@@ -52,7 +55,7 @@ warn_unused_configs = true
 
 [tool.py-lint]
 layout = "src"
-size_exceptions = ["src/py_lint/cli.py"]
+strict_types = true
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

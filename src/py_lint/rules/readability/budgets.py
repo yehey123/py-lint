@@ -13,9 +13,9 @@ from py_lint.rules.readability.nesting import max_nesting_depth
 
 def _count_params(node: ast.FunctionDef | ast.AsyncFunctionDef) -> int:
     """Count function parameters excluding self and cls."""
-    args = node.args
-    all_args = [*args.posonlyargs, *args.args, *args.kwonlyargs]
-    names = [a.arg for a in all_args if a.arg not in {"self", "cls"}]
+    args: ast.arguments = node.args
+    all_args: list[ast.arg] = [*args.posonlyargs, *args.args, *args.kwonlyargs]
+    names: list[str] = [a.arg for a in all_args if a.arg not in {"self", "cls"}]
     if args.vararg:
         names.append(args.vararg.arg)
     if args.kwarg:
@@ -33,7 +33,13 @@ def _count_locals(node: ast.FunctionDef | ast.AsyncFunctionDef) -> int:
 
 
 def _exceeded_budgets(node: ast.FunctionDef | ast.AsyncFunctionDef, config: Config) -> list[str]:
-    checks = (
+    checks: tuple[
+        tuple[str, int, int],
+        tuple[str, int, int],
+        tuple[str, int, int],
+        tuple[str, int, int],
+        tuple[str, int, int],
+    ] = (
         ("loc", (node.end_lineno or node.lineno) - node.lineno + 1, config.max_function_loc),
         ("cognitive", cognitive_complexity(node), config.max_cognitive_complexity),
         ("nesting", max_nesting_depth(node), config.max_nesting),
@@ -54,7 +60,7 @@ def _check_read001(
     for node in ast.walk(tree):
         if not isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
             continue
-        exceeded = _exceeded_budgets(node, config)
+        exceeded: list[str] = _exceeded_budgets(node, config)
         if exceeded:
             findings.append(
                 Finding(
