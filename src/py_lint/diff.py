@@ -9,7 +9,9 @@ from pathlib import Path
 from py_lint.models import Finding
 
 _HUNK_RE = re.compile(r"^@@ -\d+(?:,\d+)? \+(\d+)(?:,(\d+))? @@")
-_FILE_LEVEL_RULES: frozenset[str] = frozenset({"RUFF_FMT", "SOLID002", "SIZE001", "LAY001"})
+_FILE_LEVEL_RULES: frozenset[str] = frozenset(
+    {"RUFF_FMT", "SOLID002", "SIZE001", "SIZE002", "LAY001"}
+)
 
 
 def _parse_diff_target(line: str, repo_root: Path) -> Path | None:
