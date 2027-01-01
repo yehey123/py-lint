@@ -1,5 +1,3 @@
-"""Core analysis engine for py-lint (core rules + discovered plugins + ruff)."""
-
 from __future__ import annotations
 
 import ast
@@ -38,7 +36,6 @@ def _collect_from_target(resolved: Path, exclude: tuple[str, ...]) -> list[Path]
 
 
 def collect_python_files(targets: list[Path], config: Config) -> list[Path]:
-    """Recursively gather `.py` files from *targets*, skipping excluded paths."""
     collected: set[Path] = set()
     for target in targets:
         collected.update(_collect_from_target(target.resolve(), config.exclude))
@@ -61,7 +58,6 @@ def _analyze_single_file(
     config: Config,
     plugins: list[RulePlugin],
 ) -> tuple[list[Finding], tuple[Path, str, ast.Module] | None]:
-    """Read, parse, and run file-level core + plugin rules on a single file."""
     try:
         source: str = path.read_text(encoding="utf-8")
     except OSError as exc:
@@ -132,7 +128,6 @@ def analyze_files(
     run_ruff_check: bool = True,
     plugins: list[RulePlugin] | None = None,
 ) -> tuple[list[Finding], str | None]:
-    """Analyze Python files with core rules, plugins, and optional ruff."""
     active_plugins: list[RulePlugin] = (
         discover_plugins(config.plugins) if plugins is None else plugins
     )

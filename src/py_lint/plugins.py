@@ -1,5 +1,3 @@
-"""Plugin contract and entry-point discovery for py-lint rule packs."""
-
 from __future__ import annotations
 
 import ast
@@ -10,21 +8,19 @@ import logging
 from collections.abc import Callable
 from pathlib import Path
 from types import ModuleType
-from typing import Protocol, runtime_checkable
+from typing import Final, Protocol, runtime_checkable
 
 from py_lint.config import Config, LayerRule
 from py_lint.models import Finding
 
 logger: logging.Logger = logging.getLogger(__name__)
 
-API_VERSION: int = 1
-PLUGIN_GROUP: str = "py_lint.plugins"
+API_VERSION: Final[int] = 1
+PLUGIN_GROUP: Final[str] = "py_lint.plugins"
 
 
 @runtime_checkable
 class RulePlugin(Protocol):
-    """Contract for external py-lint rule packs (entry-point group `py_lint.plugins`)."""
-
     name: str
     api_version: int
     default_error_rules: frozenset[str]
@@ -37,22 +33,16 @@ class RulePlugin(Protocol):
         source: str,
         tree: ast.Module,
         config: Config,
-    ) -> list[Finding]:
-        """Run single-file rules and return findings."""
-        ...
+    ) -> list[Finding]: ...
 
     def check_project(
         self,
         files: dict[Path, tuple[str, ast.Module]],
         config: Config,
-    ) -> list[Finding]:
-        """Run cross-file rules and return findings."""
-        ...
+    ) -> list[Finding]: ...
 
 
 class PluginSpecError(ValueError):
-    """An explicit `module:ClassName` plugin spec could not be loaded."""
-
     def __init__(self, spec: str, reason: str) -> None:
         super().__init__(f"{spec}: {reason}")
         self.spec: str = spec
@@ -77,7 +67,6 @@ def _make_plugin(obj: object) -> RulePlugin:
 
 
 def _load_spec(spec: str) -> RulePlugin:
-    """Load a plugin from a `module:attr` specification, raising PluginSpecError on failure."""
     module_name, sep, attr_name = spec.partition(":")
     if not sep or not module_name or not attr_name:
         raise PluginSpecError(spec, "expected `module:ClassName`")
@@ -97,11 +86,6 @@ def discover_plugins(
     extra_specs: tuple[str, ...] = (),
     on_warning: Callable[[str], None] | None = None,
 ) -> list[RulePlugin]:
-    """Discover installed `py_lint.plugins` entry points plus explicit `module:attr` specs.
-
-    Entry points that fail to load are reported through `on_warning` (default: logger).
-    Explicit specs that fail raise PluginSpecError.
-    """
     warn: Callable[[str], None] = logger.warning if on_warning is None else on_warning
     by_name: dict[str, RulePlugin] = {}
 

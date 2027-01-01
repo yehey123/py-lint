@@ -1,9 +1,8 @@
-"""Project-structure rules: SIZE001 (file length), SIZE002 (functions), LAY001 (layout)."""
-
 from __future__ import annotations
 
 import ast
 from pathlib import Path
+from typing import Final
 
 from py_lint.config import Config, config_for_file, matches_any_glob
 from py_lint.models import Finding, Severity
@@ -13,12 +12,11 @@ from py_lint.rules.function_count import (
     function_count_status,
 )
 
-SIZE_RULE: str = "SIZE001"
-LAYOUT_RULE: str = "LAY001"
+SIZE_RULE: Final[str] = "SIZE001"
+LAYOUT_RULE: Final[str] = "LAY001"
 
 
 def count_lines(data: bytes) -> int:
-    """Count lines as `wc -l` does, plus one for a last line without a newline."""
     if not data:
         return 0
     return data.count(b"\n") + (0 if data.endswith(b"\n") else 1)
@@ -34,7 +32,6 @@ def _relative(path: Path, project_root: Path | None) -> str | None:
 
 
 def _lines_status(path: Path, config: Config) -> tuple[int, int] | None:
-    """Return (lines, limit) when SIZE001 applies to path, else None."""
     if not config.size_limits:
         return None
     if config.severity_for(SIZE_RULE) is None or matches_any_glob(path, config.migration_globs):
@@ -133,13 +130,11 @@ def _check_layout_file(path: Path, config: Config) -> list[Finding]:
 
 
 def check_file_structure(path: Path, config: Config, tree: ast.Module | None) -> list[Finding]:
-    """Run SIZE001, SIZE002 and LAY001 for one file, using the owning project config."""
     file_config: Config = config_for_file(path, config)
     return [*_check_size(path, file_config, tree), *_check_layout_file(path, file_config)]
 
 
 def check_layout_folders(files: list[Path], config: Config) -> list[Finding]:
-    """LAY001: report once per folder below src/<package>/ that has .py files but no __init__.py."""
     reported: set[Path] = set()
     findings: list[Finding] = []
     for path in sorted(files):

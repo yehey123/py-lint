@@ -1,5 +1,3 @@
-"""Loading py-lint configuration from pyproject.toml files."""
-
 from __future__ import annotations
 
 import tomllib
@@ -7,11 +5,8 @@ from dataclasses import replace
 from pathlib import Path
 
 from py_lint.config.model import Config
-from py_lint.config.parsing import (
-    ConfigOverrides,
-    _parse_scalar_overrides,
-    _parse_severity_overrides,
-)
+from py_lint.config.parsing import ConfigOverrides, _parse_scalar_overrides
+from py_lint.config.severity import parse_severity_overrides
 
 
 def _find_pyproject(start: Path) -> Path | None:
@@ -26,7 +21,6 @@ def _find_pyproject(start: Path) -> Path | None:
 
 
 def load_config(start: Path) -> Config:
-    """Walk start and its parents for pyproject.toml and load [tool.py-lint]."""
     pyproject: Path | None = _find_pyproject(start)
     if pyproject is None:
         return Config()
@@ -42,19 +36,22 @@ def load_config(start: Path) -> Config:
     if not isinstance(raw, dict):
         return base
 
-    updates: ConfigOverrides = {**_parse_severity_overrides(raw), **_parse_scalar_overrides(raw)}
+    promoted, demoted, disabled = parse_severity_overrides(raw)
+    updates: ConfigOverrides = {
+        "promoted_rules": promoted,
+        "demoted_rules": demoted,
+        "disabled_rules": disabled,
+        **_parse_scalar_overrides(raw),
+    }
     return replace(base, **updates)
 
 
 class ConfigError(ValueError):
-    """Invalid [tool.py-lint] config of a project other than the root project."""
-
     def __init__(self, pyproject: Path, reason: str) -> None:
         super().__init__(f"{pyproject}: {reason}")
 
 
 def config_for_file(path: Path, config: Config) -> Config:
-    """Return the config of the project that owns path (loaded when it is not config's project)."""
     pyproject: Path | None = _find_pyproject(path)
     owner: Path | None = pyproject.parent if pyproject is not None else None
     if owner == config.project_root:

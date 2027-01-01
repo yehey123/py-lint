@@ -1,5 +1,3 @@
-"""Ruff executable discovery and runner integration."""
-
 from __future__ import annotations
 
 import json
@@ -7,11 +5,12 @@ import re
 import shutil
 import subprocess
 from pathlib import Path
+from typing import Final
 
 from py_lint.config import Config
 from py_lint.models import Finding, Severity
 
-_SEMVER_RE: re.Pattern[str] = re.compile(r"(\d+)")
+_SEMVER_RE: Final[re.Pattern[str]] = re.compile(r"(\d+)")
 
 
 def _pyenv_sort_key(path: Path) -> tuple[int, ...]:
@@ -20,7 +19,6 @@ def _pyenv_sort_key(path: Path) -> tuple[int, ...]:
 
 
 def find_ruff(start_path: Path) -> Path | None:
-    """Locate the ruff executable on PATH, in .venv/venv, or in ~/.pyenv."""
     on_path: str | None = shutil.which("ruff")
     if on_path is not None:
         return Path(on_path)
@@ -121,7 +119,6 @@ def run_ruff(
     config: Config,
     cwd: Path,
 ) -> tuple[list[Finding], str | None]:
-    """Run `ruff check` and optionally `ruff format --check --diff` on paths."""
     if not paths:
         return ([], None)
 

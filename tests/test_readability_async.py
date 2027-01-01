@@ -1,5 +1,3 @@
-"""Tests for hygiene, typing, testing, readability, suppression, async, and time rules."""
-
 from __future__ import annotations
 
 from pathlib import Path

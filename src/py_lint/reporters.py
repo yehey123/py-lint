@@ -1,5 +1,3 @@
-"""Output formatters for text, GitHub Actions, SARIF 2.1.0, and agent hooks."""
-
 from __future__ import annotations
 
 import json
@@ -70,7 +68,6 @@ SarifLog = TypedDict(
 
 
 def rel_display(path: Path, root: Path) -> str:
-    """Return a POSIX relative path string when possible, otherwise path.as_posix()."""
     try:
         return path.resolve().relative_to(root.resolve()).as_posix()
     except ValueError:
@@ -78,7 +75,6 @@ def rel_display(path: Path, root: Path) -> str:
 
 
 def format_text(findings: list[Finding], root: Path) -> str:
-    """Format findings as concise text lines with a summary footer."""
     if not findings:
         return "py-lint: 0 errors, 0 warnings"
 
@@ -104,7 +100,6 @@ def _escape_github(value: str) -> str:
 
 
 def format_github(findings: list[Finding], root: Path) -> str:
-    """Format findings as GitHub Actions workflow commands."""
     lines: list[str] = []
     for f in findings:
         level: str = "error" if f.severity == Severity.ERROR else "warning"
@@ -118,7 +113,6 @@ def format_github(findings: list[Finding], root: Path) -> str:
 
 
 def format_sarif(findings: list[Finding], root: Path) -> str:
-    """Format findings as a SARIF 2.1.0 JSON document."""
     seen_rules: dict[str, SarifRule] = {}
     results: list[SarifResult] = []
 
@@ -190,7 +184,6 @@ def format_claude_hook(
     max_lines: int = 30,
     strict: bool = False,
 ) -> tuple[str, int]:
-    """Format blocking findings for a Claude Code hook (exit 2 when blocking)."""
     blocking: list[Finding] = _blocking_findings(findings, strict)
     if not blocking:
         return ("", 0)
@@ -204,7 +197,6 @@ def format_agy_hook(
     max_lines: int = 30,
     strict: bool = False,
 ) -> tuple[str, int]:
-    """Format blocking findings for an agy hook (`{"overwriteResult": ...}`, exit 0)."""
     blocking: list[Finding] = _blocking_findings(findings, strict)
     if not blocking:
         return ("{}", 0)

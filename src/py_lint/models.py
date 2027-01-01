@@ -1,5 +1,3 @@
-"""Core data models and inline suppression parsing for py-lint."""
-
 from __future__ import annotations
 
 import io
@@ -9,25 +7,27 @@ from collections.abc import Iterator
 from dataclasses import dataclass
 from enum import StrEnum
 from pathlib import Path
+from typing import Final
 
-_SUPPRESSION_PREFIX_RE: re.Pattern[str] = re.compile(r"#\s*py-lint:\s*ignore\b", re.IGNORECASE)
-_SUPPRESSION_FULL_RE: re.Pattern[str] = re.compile(
+_SUPPRESSION_PREFIX_RE: Final[re.Pattern[str]] = re.compile(
+    r"#\s*py-lint:\s*ignore\b", re.IGNORECASE
+)
+_SUPPRESSION_FULL_RE: Final[re.Pattern[str]] = re.compile(
     r"#\s*py-lint:\s*ignore\s*\[\s*([^\]]*)\s*\]\s*--\s*(.+)$",
     re.IGNORECASE,
 )
 
 
-class Severity(StrEnum):
-    """Severity level of a lint finding."""
+LOCKED_RULES: Final[frozenset[str]] = frozenset({"DOC001", "TYPE004"})
 
+
+class Severity(StrEnum):
     ERROR = "error"
     WARNING = "warning"
 
 
 @dataclass(frozen=True)
 class Finding:
-    """A single lint finding reported by py-lint or ruff."""
-
     rule: str
     severity: Severity
     path: Path
@@ -39,8 +39,6 @@ class Finding:
 
 @dataclass(frozen=True)
 class Suppression:
-    """An inline suppression directive on a source line."""
-
     line: int
     rules: frozenset[str] | None
     reason: str
@@ -87,7 +85,6 @@ def _parse_comment(
 def parse_suppressions(
     source: str,
 ) -> tuple[dict[int, list[Suppression]], list[tuple[int, int, str]]]:
-    """Parse `# py-lint: ignore[RULE1,RULE2] -- reason` comments from Python source."""
     suppressions: dict[int, list[Suppression]] = {}
     malformed: list[tuple[int, int, str]] = []
 
@@ -110,7 +107,8 @@ def parse_suppressions(
 
 
 def is_suppressed(finding: Finding, suppressions: dict[int, list[Suppression]]) -> bool:
-    """Return True if any Suppression on finding.line covers finding.rule."""
+    if finding.rule.upper() in LOCKED_RULES:
+        return False
     line_suppressions: list[Suppression] | None = suppressions.get(finding.line)
     if not line_suppressions:
         return False

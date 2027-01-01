@@ -1,5 +1,3 @@
-"""Tests for SIZE001 (file length) and LAY001 (src layout) rules."""
-
 from __future__ import annotations
 
 import io
@@ -151,8 +149,12 @@ def _raw_project(root: Path, body: str) -> Path:
 
 
 def _long_many_functions() -> str:
-    head: str = "\n\n".join(f"def f{i}() -> int:\n    return {i}" for i in range(11)) + "\n"
-    tail: list[str] = [f"V{i} = {i}" for i in range(401 - len(head.splitlines()))]
+    head: str = (
+        "from typing import Final\n\n"
+        + "\n\n".join(f"def f{i}() -> int:\n    return {i}" for i in range(11))
+        + "\n"
+    )
+    tail: list[str] = [f"V{i}: Final[int] = {i}" for i in range(401 - len(head.splitlines()))]
     return head + "\n".join(tail) + "\n"
 
 

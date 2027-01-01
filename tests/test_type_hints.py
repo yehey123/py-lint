@@ -1,14 +1,13 @@
-"""Tests for TYPE002 (declaration without a type) and TYPE003 (explicit Any) in strict mode."""
-
 from __future__ import annotations
 
 from pathlib import Path
+from typing import Final
 
 import pytest
 
 from py_lint import cli
 
-_STRICT: str = "strict_types = true\n"
+_STRICT: Final[str] = "strict_types = true\n"
 
 
 def _project(root: Path, config: str = "") -> Path:
@@ -38,7 +37,8 @@ def test_off_by_default_gives_no_finding(
     root: Path = _project(tmp_path / "proj")
     module: Path = _write(
         root / "src" / "pkg" / "mod.py",
-        'from typing import Any\n_DB_MUTATION_ATTRS = frozenset({"commit"})\n',
+        "from typing import Any, Final\n"
+        '_DB_MUTATION_ATTRS: Final[frozenset[str]] = frozenset({"commit"})\n',
     )
 
     code, out = _check(capsys, "--root", str(root), str(module))
@@ -69,7 +69,7 @@ def test_annotated_constant_is_clean(tmp_path: Path, capsys: pytest.CaptureFixtu
     root: Path = _project(tmp_path / "proj", _STRICT)
     module: Path = _write(
         root / "src" / "pkg" / "mod.py",
-        '_DB_MUTATION_ATTRS: frozenset[str] = frozenset({"commit"})\n',
+        '_DB_MUTATION_ATTRS: Final[frozenset[str]] = frozenset({"commit"})\n',
     )
 
     code, out = _check(capsys, "--root", str(root), str(module))
@@ -105,8 +105,8 @@ def test_tuple_chained_and_loop_targets_are_clean(
     root: Path = _project(tmp_path / "proj", _STRICT)
     module: Path = _write(
         root / "src" / "pkg" / "mod.py",
-        "A, B = 1, 2\n"
-        "C = D = 3\n"
+        "a, b = 1, 2\n"
+        "c = d = 3\n"
         "for I in range(2):\n"
         "    pass\n"
         "with open(__file__) as handle:\n"
@@ -207,10 +207,10 @@ def test_parameters_globals_nonlocals_and_loop_targets_are_clean(
     root: Path = _project(tmp_path / "proj", _STRICT)
     module: Path = _write(
         root / "src" / "pkg" / "mod.py",
-        "LEVEL: int = 0\n"
+        "level: int = 0\n"
         "def bump(value: int) -> int:\n"
-        "    global LEVEL\n"
-        "    LEVEL = value\n"
+        "    global level\n"
+        "    level = value\n"
         "    value = value + 1\n"
         "    return value\n"
         "def outer() -> int:\n"
@@ -258,7 +258,7 @@ def test_annotated_then_reassigned_is_clean(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
     root: Path = _project(tmp_path / "proj", _STRICT)
-    module: Path = _write(root / "src" / "pkg" / "mod.py", "_LIMIT: int = 1\n_LIMIT = 2\n")
+    module: Path = _write(root / "src" / "pkg" / "mod.py", "limit: int = 1\nlimit = 2\n")
 
     code, out = _check(capsys, "--root", str(root), str(module))
 
@@ -326,8 +326,8 @@ def test_object_annotation_is_clean(tmp_path: Path, capsys: pytest.CaptureFixtur
     root: Path = _project(tmp_path / "proj", _STRICT)
     module: Path = _write(
         root / "src" / "pkg" / "mod.py",
-        "from typing import TypeVar\n"
-        "_VALUE: object = 1\n"
+        "from typing import Final, TypeVar\n"
+        "_VALUE: Final[object] = 1\n"
         "def f(value: object) -> object:\n"
         "    return value\n",
     )
@@ -342,7 +342,7 @@ def test_disable_turns_each_rule_off(tmp_path: Path, capsys: pytest.CaptureFixtu
     root: Path = _project(tmp_path / "proj", _STRICT + 'disable = ["TYPE002", "TYPE003"]\n')
     module: Path = _write(
         root / "src" / "pkg" / "mod.py",
-        "from typing import Any\n_LIMIT = 1\n",
+        "from typing import Any, Final\n_LIMIT: Final = 1\n",
     )
 
     code, out = _check(capsys, "--root", str(root), str(module))
@@ -355,7 +355,7 @@ def test_demote_to_warning_keeps_exit_zero(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
     root: Path = _project(tmp_path / "proj", _STRICT + 'demote_to_warning = ["TYPE002"]\n')
-    module: Path = _write(root / "src" / "pkg" / "mod.py", "_LIMIT = 1\n")
+    module: Path = _write(root / "src" / "pkg" / "mod.py", "limit = 1\n")
 
     code, out = _check(capsys, "--root", str(root), str(module))
 
@@ -363,7 +363,7 @@ def test_demote_to_warning_keeps_exit_zero(
     assert "[WARN] TYPE002" in out
 
 
-_BINDING_CASES: list[str] = [
+_BINDING_CASES: Final[list[str]] = [
     "for x in range(3):\n    pass\nx = 5\n",
     'with open("a") as fh:\n    pass\nfh = None\n',
     "if (n := 3):\n    pass\nn = 4\n",

@@ -53,8 +53,9 @@ jobs:
 Bare `# py-lint: ignore` without `[RULES]` and `-- reason` is rejected (`SUPP001`).
 
 ## Core Rules
-- **Errors:** `HYG001`, `SUPP001`, `TYPE001`, `TEST001`, `READ002`, `ASYNC001–003`, `TIME001`, `SOLID001` (configurable layers), `SOLID004`, `SIZE001` (file length) and `SIZE002` (module-level functions per file), both off unless `size_limits = true`, `LAY001` (src layout, off unless `layout = "src"`), `TYPE002` and `TYPE003` (strict types, off unless `strict_types = true`), plus `ruff` check + format.
+- **Errors:** `HYG001`, `SUPP001`, `TYPE001`, `TEST001`, `READ002`, `ASYNC001–003`, `TIME001`, `SOLID001` (configurable layers), `SOLID004`, `SIZE001` (file length) and `SIZE002` (module-level functions per file), both off unless `size_limits = true`, `LAY001` (src layout, off unless `layout = "src"`), `TYPE002` and `TYPE003` (strict types, off unless `strict_types = true`), `DOC001` (no docstrings or bare string statements) and `TYPE004` (constants must be `Final`), plus `ruff` check + format.
 - **Warnings:** `READ001` (cognitive complexity + budgets), `SOLID005`, `SOLID006`.
+- `DOC001` and `TYPE004` are always on: they cannot be disabled, demoted or ignored inline.
 
 ## File Size and Layout
 ```toml

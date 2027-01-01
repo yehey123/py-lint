@@ -1,5 +1,3 @@
-"""TEST001: `.call_args[...]` subscripting in test files."""
-
 from __future__ import annotations
 
 import ast
@@ -13,7 +11,6 @@ def _check_test001(
     tree: ast.Module,
     severity: Severity,
 ) -> list[Finding]:
-    """Flag `.call_args[...]` subscripting in test files."""
     return [
         Finding(
             rule="TEST001",

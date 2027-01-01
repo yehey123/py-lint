@@ -1,14 +1,13 @@
-"""Framework-agnostic SOLID & architecture rules for py-lint core."""
-
 from __future__ import annotations
 
 import ast
 from pathlib import Path
+from typing import Final
 
 from py_lint.config import Config, LayerRule, matches_any_glob
 from py_lint.models import Finding, Severity
 
-_IGNORED_CONSTANTS: frozenset[str] = frozenset(
+_IGNORED_CONSTANTS: Final[frozenset[str]] = frozenset(
     {
         "LOGGER",
         "ROUTER",
@@ -45,7 +44,6 @@ def _check_solid001(
     config: Config,
     severity: Severity,
 ) -> list[Finding]:
-    """Enforce configured architectural layer import boundaries."""
     active_layers: list[LayerRule] = [
         layer for layer in config.layers if matches_any_glob(path, (layer.path_glob,))
     ]
@@ -80,7 +78,6 @@ def _check_solid004(
     tree: ast.Module,
     severity: Severity,
 ) -> list[Finding]:
-    """Flag calls to builtin `__import__(...)`."""
     return [
         Finding(
             rule="SOLID004",
@@ -116,7 +113,6 @@ def _check_solid005(
     tree: ast.Module,
     severity: Severity,
 ) -> list[Finding]:
-    """Flag fragile `type(x).__name__ == '...'` or `x.__class__.__name__ == '...'` checks."""
     findings: list[Finding] = []
     for node in ast.walk(tree):
         if not isinstance(node, ast.Compare):
@@ -166,7 +162,6 @@ def check_project_constants(
     files: dict[Path, tuple[str, ast.Module]],
     config: Config,
 ) -> list[Finding]:
-    """SOLID006: flag duplicate module-level ALL_CAPS constants across modules."""
     severity: Severity | None = config.severity_for("SOLID006")
     if severity is None:
         return []
@@ -205,7 +200,6 @@ def check_file(
     tree: ast.Module,
     config: Config,
 ) -> list[Finding]:
-    """Run all framework-agnostic single-file SOLID rules."""
     del source
     findings: list[Finding] = []
     if (sev := config.severity_for("SOLID001")) is not None:

@@ -1,5 +1,3 @@
-"""Command-line interface for py-lint."""
-
 from __future__ import annotations
 
 import sys
@@ -12,7 +10,6 @@ from py_lint.config import ConfigError
 
 
 def main(argv: list[str] | None = None) -> int:
-    """CLI entry point for py-lint."""
     parser: ArgumentParser = _build_parser()
     args: Namespace = parser.parse_args(argv)
     if args.command == "check":

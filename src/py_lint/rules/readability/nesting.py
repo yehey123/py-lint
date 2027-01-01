@@ -1,5 +1,3 @@
-"""Control-flow nesting depth of functions."""
-
 from __future__ import annotations
 
 import ast
@@ -17,7 +15,6 @@ _NestingNode: tuple[type[ast.stmt], ...] = (
 
 
 def _max_nesting_in_stmts(stmts: list[ast.stmt], depth: int) -> int:
-    """Return maximum control-flow nesting depth across statements."""
     best: int = depth
     for stmt in stmts:
         best = max(best, _max_nesting_stmt(stmt, depth))
@@ -25,7 +22,6 @@ def _max_nesting_in_stmts(stmts: list[ast.stmt], depth: int) -> int:
 
 
 def _max_nesting_stmt(stmt: ast.stmt, depth: int) -> int:
-    """Return maximum control-flow nesting depth for a statement."""
     if isinstance(stmt, ast.If):
         best: int = _max_nesting_in_stmts(stmt.body, depth + 1)
         if len(stmt.orelse) == 1 and isinstance(stmt.orelse[0], ast.If):
@@ -55,7 +51,6 @@ def _max_nesting_stmt(stmt: ast.stmt, depth: int) -> int:
 
 
 def max_nesting_depth(node: ast.AST) -> int:
-    """Compute maximum control-flow nesting depth (elif chains do not increment)."""
     body: object = getattr(node, "body", None)
     if isinstance(body, list):
         return _max_nesting_in_stmts(body, 0)
