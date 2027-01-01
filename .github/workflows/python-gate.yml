@@ -72,27 +72,27 @@ jobs:
 
       - name: Run py-lint
         run: |
-          ARGS="check ${{ inputs.paths }} --format github"
+          ARGS=(check ${{ inputs.paths }} --format github)
           if [ "${{ inputs.mode }}" = "diff" ] && [ "${{ github.event_name }}" = "pull_request" ]; then
             git fetch origin "${{ github.base_ref }}" --depth=1 || true
-            ARGS="$ARGS --diff origin/${{ github.base_ref }}"
+            ARGS+=(--diff "origin/${{ github.base_ref }}")
           fi
           if [ "${{ inputs.run-ruff }}" != "true" ]; then
-            ARGS="$ARGS --no-ruff"
+            ARGS+=(--no-ruff)
           fi
           if [ "${{ inputs.strict }}" = "true" ]; then
-            ARGS="$ARGS --strict"
+            ARGS+=(--strict)
           fi
-          py-lint "$ARGS"
+          py-lint "${ARGS[@]}"
 
       - name: Generate SARIF report
         if: ${{ inputs.upload-sarif && always() }}
         run: |
-          ARGS="check ${{ inputs.paths }} --format sarif --output py-lint.sarif"
+          ARGS=(check ${{ inputs.paths }} --format sarif --output py-lint.sarif)
           if [ "${{ inputs.run-ruff }}" != "true" ]; then
-            ARGS="$ARGS --no-ruff"
+            ARGS+=(--no-ruff)
           fi
-          py-lint "$ARGS" || true
+          py-lint "${ARGS[@]}" || true
 
       - name: Upload SARIF to Code Scanning
         if: ${{ inputs.upload-sarif && always() }}
