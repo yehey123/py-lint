@@ -1,5 +1,3 @@
-"""Tests for SIZE002 (module-level function count per source file) and size_exceptions."""
-
 from __future__ import annotations
 
 import io

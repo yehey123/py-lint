@@ -1,5 +1,3 @@
-"""HYG001 leftover edit markers and TYPE001 unexplained type-ignore comments."""
-
 from __future__ import annotations
 
 import io
@@ -7,11 +5,12 @@ import re
 import tokenize
 from collections.abc import Iterator
 from pathlib import Path
+from typing import Final
 
 from py_lint.config import Config
 from py_lint.models import Finding, Severity
 
-_HYG001_PATTERNS: tuple[re.Pattern[str], ...] = (
+_HYG001_PATTERNS: Final[tuple[re.Pattern[str], ...]] = (
     re.compile(r"^<{7}( |$)"),
     re.compile(r"^>{7}( |$)"),
     re.compile(r"<{4,} *SEARCH"),
@@ -21,11 +20,10 @@ _HYG001_PATTERNS: tuple[re.Pattern[str], ...] = (
 )
 
 
-_TYPE_IGNORE_RE: re.Pattern[str] = re.compile(r"#\s*type:\s*ignore(?:\[([^\]]*)\])?(.*)")
+_TYPE_IGNORE_RE: Final[re.Pattern[str]] = re.compile(r"#\s*type:\s*ignore(?:\[([^\]]*)\])?(.*)")
 
 
 def _has_type_ignore_reason(tail: str) -> bool:
-    """Return True if a type: ignore comment has an explanatory reason."""
     stripped: str = tail.strip()
     if not stripped:
         return False
@@ -40,7 +38,6 @@ def _check_hyg001(
     source: str,
     severity: Severity,
 ) -> list[Finding]:
-    """Flag leftover merge/AI edit markers in raw source lines."""
     findings: list[Finding] = []
     for lineno, line in enumerate(source.splitlines(), start=1):
         if "`" in line:
@@ -64,7 +61,6 @@ def _check_type001(
     source: str,
     severity: Severity,
 ) -> list[Finding]:
-    """Flag `# type: ignore` comments lacking an explanatory reason."""
     findings: list[Finding] = []
     try:
         tokens: Iterator[tokenize.TokenInfo] = tokenize.generate_tokens(
@@ -91,7 +87,6 @@ def _check_type001(
 
 
 def check_tool_artifacts(path: Path, source: str, config: Config) -> list[Finding]:
-    """Scan raw text lines for leftover merge/AI edit markers (HYG001)."""
     sev: Severity | None = config.severity_for("HYG001")
     if sev is None:
         return []

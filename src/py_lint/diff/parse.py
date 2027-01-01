@@ -1,12 +1,11 @@
-"""Unified and staged git diff text parsing."""
-
 from __future__ import annotations
 
 import re
 from pathlib import Path
+from typing import Final
 
-_HUNK_RE: re.Pattern[str] = re.compile(r"^@@ -\d+(?:,\d+)? \+(\d+)(?:,(\d+))? @@")
-_C_ESCAPES: dict[str, int] = {
+_HUNK_RE: Final[re.Pattern[str]] = re.compile(r"^@@ -\d+(?:,\d+)? \+(\d+)(?:,(\d+))? @@")
+_C_ESCAPES: Final[dict[str, int]] = {
     "a": 7,
     "b": 8,
     "t": 9,
@@ -29,7 +28,6 @@ def _parse_diff_target(line: str, repo_root: Path) -> Path | None:
 
 
 def parse_unified_diff(diff_text: str, repo_root: Path) -> dict[Path, set[int]]:
-    """Parse unified diff text into a mapping of resolved file paths to added line numbers."""
     changed: dict[Path, set[int]] = {}
     current_path: Path | None = None
 
@@ -80,7 +78,6 @@ def _staged_target(raw: str, top: Path) -> Path | None:
 
 
 def parse_staged_diff(diff_text: str, top: Path) -> dict[Path, set[int]]:
-    """Parse `git diff --cached --unified=0` text into added new-side line numbers per file."""
     changed: dict[Path, set[int]] = {}
     current: Path | None = None
     in_header: bool = False

@@ -1,5 +1,3 @@
-"""Tests for diff parsing, baselines, reporters, CLI, and config loading."""
-
 from __future__ import annotations
 
 import io

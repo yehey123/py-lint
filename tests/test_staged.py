@@ -1,5 +1,3 @@
-"""Tests for `py-lint check --staged` and plugin error reporting."""
-
 from __future__ import annotations
 
 import io

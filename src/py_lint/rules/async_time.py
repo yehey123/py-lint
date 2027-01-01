@@ -1,14 +1,13 @@
-"""Asyncio and time-handling AST rules."""
-
 from __future__ import annotations
 
 import ast
 from pathlib import Path
+from typing import Final
 
 from py_lint.config import Config, matches_any_glob
 from py_lint.models import Finding, Severity
 
-_BLOCKING_CALLS: dict[str, frozenset[str]] = {
+_BLOCKING_CALLS: Final[dict[str, frozenset[str]]] = {
     "time": frozenset({"sleep"}),
     "requests": frozenset({"get", "post", "put", "patch", "delete", "head", "request"}),
     "subprocess": frozenset({"run", "call", "check_call", "check_output", "Popen"}),
@@ -17,7 +16,6 @@ _BLOCKING_CALLS: dict[str, frozenset[str]] = {
 
 
 def _dotted_name(node: ast.AST) -> str | None:
-    """Return dotted attribute name for simple Name/Attribute chains."""
     parts: list[str] = []
     cur: ast.AST = node
     while isinstance(cur, ast.Attribute):
@@ -30,7 +28,6 @@ def _dotted_name(node: ast.AST) -> str | None:
 
 
 def _is_blocking_call(call: ast.Call) -> str | None:
-    """Return dotted name if call is a known blocking sync call, else None."""
     name: str | None = _dotted_name(call.func)
     if name is None:
         return None
@@ -45,7 +42,6 @@ def _is_blocking_call(call: ast.Call) -> str | None:
 
 
 def _walk_async_body(node: ast.AST) -> list[ast.AST]:
-    """Yield nodes inside an async function without descending into nested sync defs."""
     collected: list[ast.AST] = []
     stack: list[ast.AST] = list(ast.iter_child_nodes(node))
     while stack:
@@ -62,7 +58,6 @@ def _check_async001(
     tree: ast.Module,
     severity: Severity,
 ) -> list[Finding]:
-    """Flag standalone `create_task(...)` expressions whose Task is not retained."""
     findings: list[Finding] = []
     for node in ast.walk(tree):
         if not isinstance(node, ast.Expr) or not isinstance(node.value, ast.Call):
@@ -121,7 +116,6 @@ def _check_async002_and_003(
     sev_002: Severity | None,
     sev_003: Severity | None,
 ) -> list[Finding]:
-    """Flag blocking calls and `asyncio.get_event_loop()` inside `async def`."""
     findings: list[Finding] = []
     for node in ast.walk(tree):
         if not isinstance(node, ast.AsyncFunctionDef):
@@ -137,7 +131,6 @@ def _check_time001(
     tree: ast.Module,
     severity: Severity,
 ) -> list[Finding]:
-    """Flag naive/local-timezone clock calls (`datetime.now()`, `utcnow()`, `date.today()`)."""
     findings: list[Finding] = []
     for node in ast.walk(tree):
         if not isinstance(node, ast.Call):
@@ -170,7 +163,6 @@ def check_file(
     tree: ast.Module,
     config: Config,
 ) -> list[Finding]:
-    """Run all asyncio and time-handling rules."""
     del source
     findings: list[Finding] = []
     if (sev := config.severity_for("ASYNC001")) is not None:

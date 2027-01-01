@@ -1,5 +1,3 @@
-"""Configuration loading and rule severity resolution for py-lint."""
-
 from __future__ import annotations
 
 from py_lint.config.globs import matches_any_glob

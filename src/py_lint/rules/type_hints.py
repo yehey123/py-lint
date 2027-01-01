@@ -1,22 +1,18 @@
-"""TYPE002 and TYPE003: every declaration needs a type; explicit Any is banned.
-
-Both rules run only when `strict_types = true` is set in [tool.py-lint].
-"""
-
 from __future__ import annotations
 
 import ast
 from collections.abc import Iterator
 from dataclasses import dataclass, field
 from pathlib import Path
+from typing import Final
 
 from py_lint.config import Config, matches_any_glob
 from py_lint.models import Finding, Severity
 
-HINT_RULE: str = "TYPE002"
-ANY_RULE: str = "TYPE003"
+HINT_RULE: Final[str] = "TYPE002"
+ANY_RULE: Final[str] = "TYPE003"
 
-_UNHINTABLE_FACTORIES: frozenset[str] = frozenset(
+_UNHINTABLE_FACTORIES: Final[frozenset[str]] = frozenset(
     {
         "TypeVar",
         "ParamSpec",
@@ -31,8 +27,8 @@ _UNHINTABLE_FACTORIES: frozenset[str] = frozenset(
         "TypeAliasType",
     }
 )
-_TYPING_MODULES: frozenset[str] = frozenset({"typing", "typing_extensions"})
-_ANY_MESSAGE: str = (
+_TYPING_MODULES: Final[frozenset[str]] = frozenset({"typing", "typing_extensions"})
+_ANY_MESSAGE: Final[str] = (
     "`Any` turns type checking off; use a precise type, a TypedDict, a Protocol, "
     "or `object` with isinstance checks"
 )
@@ -64,7 +60,6 @@ class _Scope:
 
     @staticmethod
     def walrus_names(node: ast.AST) -> set[str]:
-        """Walrus targets in a node's own expressions, not in its nested statements."""
         names: set[str] = set()
         pending: list[ast.AST] = [
             child for child in ast.iter_child_nodes(node) if not isinstance(child, ast.stmt)
@@ -178,11 +173,6 @@ class _Checker:
 
 
 def _flatten(stmts: list[ast.stmt]) -> Iterator[ast.AST]:
-    """Yield statements in source order, each header node just before its body.
-
-    Headers (if/for/while/with/match) and except handlers and match cases are yielded
-    so that the names they bind are seen before the statements that follow them.
-    """
     for stmt in stmts:
         if isinstance(stmt, (ast.If, ast.While, ast.For, ast.AsyncFor)):
             yield stmt
@@ -208,11 +198,6 @@ def _flatten(stmts: list[ast.stmt]) -> Iterator[ast.AST]:
 
 
 def _statement_bindings(node: ast.AST) -> set[str]:
-    """Names a node binds in the enclosing scope, excluding its nested bodies.
-
-    Covers def/class names, imports, for/with targets, except names, match captures,
-    and walrus targets. Walrus inside comprehensions and lambdas is ignored.
-    """
     names: set[str] = set()
     if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
         names.add(node.name)
@@ -331,7 +316,6 @@ def check_file(
     tree: ast.Module,
     config: Config,
 ) -> list[Finding]:
-    """Flag undeclared-type declarations (TYPE002) and explicit Any (TYPE003) in strict mode."""
     del source
     if not config.strict_types or matches_any_glob(path, config.migration_globs):
         return []

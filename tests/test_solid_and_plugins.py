@@ -1,5 +1,3 @@
-"""Tests for framework-agnostic core SOLID rules and the RulePlugin contract."""
-
 from __future__ import annotations
 
 import ast

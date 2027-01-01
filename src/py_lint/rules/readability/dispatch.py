@@ -1,5 +1,3 @@
-"""Runs every readability, hygiene, typing, and test-quality rule on one file."""
-
 from __future__ import annotations
 
 import ast
@@ -19,7 +17,6 @@ def check_file(
     tree: ast.Module,
     config: Config,
 ) -> list[Finding]:
-    """Run all readability, hygiene, typing, and test-quality rules."""
     findings: list[Finding] = []
     is_test: bool = matches_any_glob(path, config.test_globs)
     is_migration: bool = matches_any_glob(path, config.migration_globs)

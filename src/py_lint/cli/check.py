@@ -1,5 +1,3 @@
-"""Check command execution for the py-lint CLI."""
-
 from __future__ import annotations
 
 import argparse

@@ -1,5 +1,3 @@
-"""Git subprocess integration for changed and staged lines."""
-
 from __future__ import annotations
 
 import subprocess
@@ -28,7 +26,6 @@ def _run_git(cwd: Path, args: list[str]) -> bytes:
 
 
 def changed_lines_from_git(repo_root: Path, base_ref: str) -> dict[Path, set[int]]:
-    """Run git diff against base_ref and return added line numbers per resolved file."""
     cmd_three_dot: list[str] = ["git", "diff", "--unified=0", "--no-color", f"{base_ref}...HEAD"]
     proc: subprocess.CompletedProcess[str] = subprocess.run(
         cmd_three_dot,
@@ -55,7 +52,6 @@ def changed_lines_from_git(repo_root: Path, base_ref: str) -> dict[Path, set[int
 
 
 def staged_lines_from_git(repo_root: Path) -> dict[Path, set[int]]:
-    """Return added line numbers of the staged (index vs HEAD) changes per resolved file."""
     top: Path = Path(_run_git(repo_root, ["rev-parse", "--show-toplevel"]).decode("utf-8").strip())
     diff_bytes: bytes = _run_git(
         top,

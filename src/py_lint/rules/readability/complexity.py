@@ -1,12 +1,9 @@
-"""Cognitive complexity of functions (SonarSource-inspired)."""
-
 from __future__ import annotations
 
 import ast
 
 
 def _cc_boolop(node: ast.BoolOp, nesting: int) -> int:
-    """Compute cognitive complexity for a boolean expression chain."""
     score: int = 1
     op_type: type[ast.boolop] = type(node.op)
     for value in node.values:
@@ -20,7 +17,6 @@ def _cc_boolop(node: ast.BoolOp, nesting: int) -> int:
 
 
 def _cc_expr(node: ast.AST, nesting: int) -> int:
-    """Compute cognitive complexity for expressions."""
     if isinstance(node, ast.BoolOp):
         return _cc_boolop(node, nesting)
     if isinstance(node, ast.IfExp):
@@ -37,7 +33,6 @@ def _cc_expr(node: ast.AST, nesting: int) -> int:
 
 
 def _cc_if(node: ast.If, nesting: int, is_elif: bool = False) -> int:
-    """Compute cognitive complexity for an if/elif/else chain."""
     score: int = 1 if is_elif else 1 + nesting
     score += _cc_expr(node.test, nesting)
     score += _cc_stmts(node.body, nesting + 1)
@@ -49,7 +44,6 @@ def _cc_if(node: ast.If, nesting: int, is_elif: bool = False) -> int:
 
 
 def _cc_stmt(stmt: ast.stmt, nesting: int) -> int:
-    """Compute cognitive complexity for a single statement."""
     if isinstance(stmt, ast.If):
         return _cc_if(stmt, nesting)
     if isinstance(stmt, (ast.For, ast.AsyncFor, ast.While)):
@@ -74,10 +68,8 @@ def _cc_stmt(stmt: ast.stmt, nesting: int) -> int:
 
 
 def _cc_stmts(stmts: list[ast.stmt], nesting: int) -> int:
-    """Compute cognitive complexity for a list of statements."""
     return sum(_cc_stmt(s, nesting) for s in stmts)
 
 
 def cognitive_complexity(node: ast.FunctionDef | ast.AsyncFunctionDef) -> int:
-    """Compute SonarSource-inspired cognitive complexity for a function."""
     return _cc_stmts(node.body, 0)

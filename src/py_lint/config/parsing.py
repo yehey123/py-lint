@@ -1,5 +1,3 @@
-"""Typed parsing of [tool.py-lint] values."""
-
 from __future__ import annotations
 
 from typing import TypedDict
@@ -8,8 +6,6 @@ from py_lint.config.model import LayerRule
 
 
 class ConfigOverrides(TypedDict, total=False):
-    """Config fields a [tool.py-lint] table can set; every key is optional."""
-
     paths: tuple[str, ...]
     exclude: tuple[str, ...]
     plugins: tuple[str, ...]
@@ -94,27 +90,6 @@ def _parse_layers(value: object) -> tuple[LayerRule, ...]:
             forbid_imports.append(x)
         rules.append(LayerRule(path_glob=path_glob, forbid_imports=tuple(forbid_imports)))
     return tuple(rules)
-
-
-def _parse_severity_overrides(raw: dict[str, object]) -> ConfigOverrides:
-    promoted: set[str] = set()
-    demoted: set[str] = set()
-    disabled: set[str] = set()
-    if "promote_to_error" in raw:
-        promoted.update(
-            r.upper() for r in _as_str_tuple(raw["promote_to_error"], "promote_to_error")
-        )
-    if "demote_to_warning" in raw:
-        demoted.update(
-            r.upper() for r in _as_str_tuple(raw["demote_to_warning"], "demote_to_warning")
-        )
-    if "disable" in raw:
-        disabled.update(r.upper() for r in _as_str_tuple(raw["disable"], "disable"))
-    return {
-        "promoted_rules": frozenset(promoted),
-        "demoted_rules": frozenset(demoted),
-        "disabled_rules": frozenset(disabled),
-    }
 
 
 def _parse_scalar_overrides(raw: dict[str, object]) -> ConfigOverrides:

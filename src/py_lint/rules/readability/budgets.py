@@ -1,5 +1,3 @@
-"""READ001: functions exceeding readability budgets."""
-
 from __future__ import annotations
 
 import ast
@@ -12,7 +10,6 @@ from py_lint.rules.readability.nesting import max_nesting_depth
 
 
 def _count_params(node: ast.FunctionDef | ast.AsyncFunctionDef) -> int:
-    """Count function parameters excluding self and cls."""
     args: ast.arguments = node.args
     all_args: list[ast.arg] = [*args.posonlyargs, *args.args, *args.kwonlyargs]
     names: list[str] = [a.arg for a in all_args if a.arg not in {"self", "cls"}]
@@ -24,7 +21,6 @@ def _count_params(node: ast.FunctionDef | ast.AsyncFunctionDef) -> int:
 
 
 def _count_locals(node: ast.FunctionDef | ast.AsyncFunctionDef) -> int:
-    """Count distinct assigned local variable names in a function."""
     names: set[str] = set()
     for child in ast.walk(node):
         if isinstance(child, ast.Name) and isinstance(child.ctx, ast.Store):
@@ -55,7 +51,6 @@ def _check_read001(
     config: Config,
     severity: Severity,
 ) -> list[Finding]:
-    """Flag functions exceeding readability budgets."""
     findings: list[Finding] = []
     for node in ast.walk(tree):
         if not isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):

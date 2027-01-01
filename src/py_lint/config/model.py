@@ -1,16 +1,17 @@
-"""Config dataclasses and default rule severities for py-lint."""
-
 from __future__ import annotations
 
 from dataclasses import dataclass, replace
 from pathlib import Path
+from typing import Final
 
-from py_lint.models import Severity
+from py_lint.models import LOCKED_RULES, Severity
 
-DEFAULT_RUFF_RULES: str = "ANN0,ANN2,PTH,UP031,UP032,PGH003,PT009,PT027,S108,B,SIM,ASYNC,DTZ,PERF"
+DEFAULT_RUFF_RULES: Final[str] = (
+    "ANN0,ANN2,PTH,UP031,UP032,PGH003,PT009,PT027,S108,B,SIM,ASYNC,DTZ,PERF"
+)
 
 
-DEFAULT_ERROR_RULES: frozenset[str] = frozenset(
+DEFAULT_ERROR_RULES: Final[frozenset[str]] = frozenset(
     {
         "HYG001",
         "SUPP001",
@@ -28,11 +29,13 @@ DEFAULT_ERROR_RULES: frozenset[str] = frozenset(
         "LAY001",
         "TYPE002",
         "TYPE003",
+        "TYPE004",
+        "DOC001",
     }
 )
 
 
-DEFAULT_WARNING_RULES: frozenset[str] = frozenset(
+DEFAULT_WARNING_RULES: Final[frozenset[str]] = frozenset(
     {
         "READ001",
         "SOLID005",
@@ -43,16 +46,12 @@ DEFAULT_WARNING_RULES: frozenset[str] = frozenset(
 
 @dataclass(frozen=True)
 class LayerRule:
-    """Architectural layer import restriction."""
-
     path_glob: str
     forbid_imports: tuple[str, ...]
 
 
 @dataclass(frozen=True)
 class Config:
-    """Resolved py-lint configuration (framework-agnostic core + plugin options)."""
-
     paths: tuple[str, ...] = (".",)
     exclude: tuple[str, ...] = (
         ".venv",
@@ -113,8 +112,9 @@ class Config:
     project_root: Path | None = None
 
     def severity_for(self, rule: str) -> Severity | None:
-        """Return the configured Severity for a rule, or None if disabled."""
         rule_upper: str = rule.upper()
+        if rule_upper in LOCKED_RULES:
+            return Severity.ERROR
         if rule_upper in self.disabled_rules:
             return None
         if rule_upper in self.promoted_rules:
@@ -134,7 +134,6 @@ class Config:
         warning_rules: frozenset[str],
         layers: tuple[LayerRule, ...] = (),
     ) -> Config:
-        """Merge a plugin's default severities and layers without overriding user settings."""
         merged_errors: frozenset[str] = self.error_rules | error_rules
         merged_warnings: frozenset[str] = self.warning_rules | warning_rules
         merged_layers: tuple[LayerRule, ...] = (

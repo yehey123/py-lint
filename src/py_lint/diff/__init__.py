@@ -1,5 +1,3 @@
-"""Unified diff parsing, git diff integration, and baseline filtering."""
-
 from __future__ import annotations
 
 from py_lint.diff.baseline import (

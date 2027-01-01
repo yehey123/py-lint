@@ -1,5 +1,3 @@
-"""Readability, hygiene, typing, and test-quality AST rules."""
-
 from __future__ import annotations
 
 from py_lint.rules.readability.dispatch import check_file

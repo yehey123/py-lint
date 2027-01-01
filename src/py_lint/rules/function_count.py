@@ -1,14 +1,13 @@
-"""SIZE002: limit the number of module-level functions in one source file."""
-
 from __future__ import annotations
 
 import ast
 from pathlib import Path
+from typing import Final
 
 from py_lint.config import Config, matches_any_glob
 from py_lint.models import Finding, Severity
 
-FUNCTION_RULE: str = "SIZE002"
+FUNCTION_RULE: Final[str] = "SIZE002"
 
 
 def _is_overload(node: ast.FunctionDef | ast.AsyncFunctionDef) -> bool:
@@ -38,10 +37,6 @@ def _collect_defs(
 
 
 def count_module_functions(tree: ast.Module) -> int:
-    """Count module-level functions, also below module-level if/try; methods excluded.
-
-    An @overload group and its implementation (same name) count as one.
-    """
     defs: list[ast.FunctionDef | ast.AsyncFunctionDef] = []
     _collect_defs(tree.body, defs)
     overloaded: set[str] = {node.name for node in defs if _is_overload(node)}
@@ -57,7 +52,6 @@ def count_module_functions(tree: ast.Module) -> int:
 def function_count_status(
     path: Path, tree: ast.Module | None, config: Config
 ) -> tuple[int, int] | None:
-    """Return (count, limit) when SIZE002 applies to path, else None."""
     if not config.size_limits:
         return None
     if tree is None or config.severity_for(FUNCTION_RULE) is None:
@@ -70,7 +64,6 @@ def function_count_status(
 def function_count_finding(
     path: Path, count: int, limit: int, severity: Severity
 ) -> Finding | None:
-    """Return the SIZE002 finding when count is over limit, else None."""
     if count <= limit:
         return None
     where: str = "split it into modules"
